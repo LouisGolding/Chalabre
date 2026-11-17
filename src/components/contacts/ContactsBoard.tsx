@@ -867,10 +867,20 @@ function MobileContactCard({
                   {c.name || <span className="text-muted-foreground/60">Nom</span>}
                 </div>
               )}
-              <div className="flex items-center gap-1 text-xs uppercase tracking-wide text-muted-foreground">
-                <RoleIcon className="h-3 w-3 shrink-0" />
-                <span className="truncate">{c.role || <span className="text-muted-foreground/40">Type de service</span>}</span>
-              </div>
+              {/* Type de service editable en mode edition (13/11/2026,
+                  demande de Nicolas : a la creation d'un contact on ne
+                  pouvait saisir que le nom -- le type de service restait
+                  en lecture seule meme en mode edition, suite a la
+                  demande du 03/11/2026 qui ne concernait que le clic
+                  direct hors mode edition). */}
+              {isEditing ? (
+                <EditableCell value={c.role} editable placeholder="Type de service" onSave={(v) => patch(c.id, 'role', v)} fitContent />
+              ) : (
+                <div className="flex items-center gap-1 text-xs uppercase tracking-wide text-muted-foreground">
+                  <RoleIcon className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{c.role || <span className="text-muted-foreground/40">Type de service</span>}</span>
+                </div>
+              )}
             </div>
             <button
               type="button"
