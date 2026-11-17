@@ -528,13 +528,13 @@ export default async function DashboardPage() {
             <p className="text-lg font-normal text-background md:text-xl">RDV à venir</p>
             <div className="mt-2 space-y-1">
               {upcomingRdvs.slice(0, 4).map((rdv) => (
-                <p key={rdv.taskId} className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-background md:text-xs">
+                <p key={rdv.taskId} className="text-xs font-extrabold uppercase tracking-[0.06em] text-background md:text-sm">
                   {format(parseISO(rdv.rdvDate), 'd MMM', { locale: fr })} · {shortTitle(rdv.title)}
                   {rdv.contacts ? ` · ${rdv.contacts}` : ''}
                 </p>
               ))}
               {upcomingRdvs.length > 4 && (
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-background/70 md:text-xs">
+                <p className="text-xs font-extrabold uppercase tracking-[0.06em] text-background/70 md:text-sm">
                   +{upcomingRdvs.length - 4}
                 </p>
               )}
