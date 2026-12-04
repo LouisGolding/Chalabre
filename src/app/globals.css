@@ -110,12 +110,26 @@
    45-75 = beige/sable habituel). */
 html.theme-vampire {
   --background: oklch(0.971 0.0068 247.9);
-  --card: oklch(0.995 0.004 247.9);
-  --popover: oklch(0.995 0.004 247.9);
+  /* Correctif du 04/12/2026 (signale par Nicolas sur Planning/Budget/
+     Contacts/Guide de la maison : "c'est la couleur de fond des onglets
+     qui n'a pas encore changé") : --card/--popover/--sidebar gardaient
+     ici le MEME ecart de luminosite/chroma qu'avec --background que dans
+     le theme normal (une nuance a peine plus claire et moins saturee,
+     L=0.995/C=0.004 vs L=0.971/C=0.0068) -- cet ecart est deja tres
+     subtil dans le theme beige d'origine (247.9 ou pas, la difference ne
+     se voit presque pas a l'oeil), donc les widgets "canson" (.card-canson,
+     Card -- Planning, Budget, Contacts, Guide de la maison...) restaient
+     visuellement quasi identiques au theme normal. Alignes desormais sur
+     EXACTEMENT la meme valeur que --background (la couleur "brume"
+     validee par Nicolas le 02/12, #f2f6fa) pour que ces fonds "beige
+     canson" soient remplaces par du brume clairement visible partout,
+     pas seulement sur le bandeau et la page d'accueil. */
+  --card: oklch(0.971 0.0068 247.9);
+  --popover: oklch(0.971 0.0068 247.9);
   --secondary: oklch(0.94 0.012 247.9);
   --muted: oklch(0.95 0.009 247.9);
   --accent: oklch(0.94 0.015 247.9);
-  --sidebar: oklch(0.98 0.007 247.9);
+  --sidebar: oklch(0.971 0.0068 247.9);
   --sidebar-accent: oklch(0.94 0.015 247.9);
 }
 
