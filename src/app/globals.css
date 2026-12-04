@@ -99,6 +99,26 @@
   --sidebar-ring: oklch(0.6 0.05 50);
 }
 
+/* Theme temporaire "soiree vampire" (demande de Nicolas, 03/12/2026) :
+   bascule automatique par date -- voir src/lib/theme-vampire.ts
+   (isThemeVampireActif) et src/app/layout.tsx, qui pose la classe
+   "theme-vampire" sur <html> cote serveur quand la fenetre est active
+   (03/12/2026 -> 15/01/2027 inclus). Specificite element+classe donc
+   plus forte que :root (pseudo-classe) ci-dessus : ce bloc l'emporte
+   sans dependre de l'ordre des regles. Memes jetons que :root,
+   seule la teinte change (247.9 = bleu-gris "brume nocturne", vs
+   45-75 = beige/sable habituel). */
+html.theme-vampire {
+  --background: oklch(0.971 0.0068 247.9);
+  --card: oklch(0.995 0.004 247.9);
+  --popover: oklch(0.995 0.004 247.9);
+  --secondary: oklch(0.94 0.012 247.9);
+  --muted: oklch(0.95 0.009 247.9);
+  --accent: oklch(0.94 0.015 247.9);
+  --sidebar: oklch(0.98 0.007 247.9);
+  --sidebar-accent: oklch(0.94 0.015 247.9);
+}
+
 .dark {
   --background: oklch(0.19 0.014 45);
   --foreground: oklch(0.96 0.008 70);

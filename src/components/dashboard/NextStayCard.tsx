@@ -919,7 +919,24 @@ function StayEntry({
   const [bookingId, setBookingId] = useState<string | null>(booking?.id ?? null)
   const [snapshot, setSnapshot] = useState(initialSnapshot)
 
-  const [isOpen, setIsOpen] = useState(false)
+  // Correctif du 03/12/2026 (signale par Nicolas : "la couleur et les
+  // dates se mettent dans les widgets Aurelie/Otto, mais la contribution
+  // sejour ne s'affiche pas et leur bande n'apparait pas sur le
+  // planning") : ce n'etait pas un bug de calcul -- une carte "membre de
+  // la famille" generee par le toggle Famille (booking=null, lockedDates
+  // rempli avec les dates du titulaire, voir activeFamilyMembers.map plus
+  // haut) est une PROPOSITION pas encore enregistree tant qu'on n'a pas
+  // ouvert la carte et clique sur "Enregistrer" -- avant ca, il n'existe
+  // encore aucune ligne "bookings"/"cs_payments" pour cette personne, donc
+  // la contribution vaut 0€ et rien n'apparait sur le planning, a juste
+  // titre. Le probleme etait que la carte restait repliee par defaut
+  // (comme un sejour deja enregistre), ce qui donnait l'impression
+  // trompeuse que tout etait deja en place. On l'ouvre desormais
+  // automatiquement UNIQUEMENT dans ce cas precis (lockedDates present ET
+  // booking pas encore enregistre) pour que le formulaire "Enregistrer"
+  // soit visible d'emblee ; un sejour deja sauvegarde (booking non nul)
+  // ou une carte normale (pas de lockedDates) reste repliee comme avant.
+  const [isOpen, setIsOpen] = useState(!!lockedDates && !booking)
   const [saving, setSaving] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState<string | null>(null)

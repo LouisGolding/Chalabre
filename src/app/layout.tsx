@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 import { EB_Garamond } from 'next/font/google'
 import './globals.css'
+import { isThemeVampireActif } from '@/lib/theme-vampire'
+import { cn } from '@/lib/utils'
 
 // Police unique du site : EB Garamond, demandée par Nicolas le 27/09/2026
 // pour remplacer Bahnschrift partout (d'abord utilisée seulement pour le
@@ -53,8 +55,16 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
+  // Theme temporaire "soiree vampire" (voir src/lib/theme-vampire.ts) :
+  // classe posee ici, cote serveur, pendant que la fenetre est active --
+  // s'enleve toute seule le 16/01/2027 sans qu'il faille revenir y
+  // toucher (voir globals.css, html.theme-vampire, et les autres usages
+  // de isThemeVampireActif dans TopBanner.tsx, dashboard/page.tsx et
+  // auth/login/page.tsx).
+  const themeVampireActif = isThemeVampireActif()
+
   return (
-    <html lang="fr" className={ebGaramond.variable}>
+    <html lang="fr" className={cn(ebGaramond.variable, themeVampireActif && 'theme-vampire')}>
       <body className="font-sans antialiased">{children}</body>
     </html>
   )

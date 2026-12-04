@@ -1,10 +1,13 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
+import { coloredTextureStyle } from '@/lib/colors'
+import { isThemeVampireActif } from '@/lib/theme-vampire'
+import { cn } from '@/lib/utils'
 import { Eye, EyeOff } from 'lucide-react'
 
 // Codes set by /auth/callback when a Google or email link fails.
@@ -69,6 +72,73 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
   const supabase = createClient()
+
+  // Theme temporaire "soiree vampire" (voir src/lib/theme-vampire.ts) :
+  // bascule automatique par date -- cette page reprend sa photo, son
+  // logo et ses couleurs habituels des que la fenetre se termine, sans
+  // qu'il faille revenir y toucher.
+  const vampireActif = isThemeVampireActif()
+
+  // Position de la photo de fond du theme vampire, calculee en live.
+  // Demande de Nicolas le
+  // 03/12 : fixer un ecart constant EN PIXELS entre le bas du sous-titre
+  // "Chalabre - 11230" et le haut de l'escalier sur la photo, qui reste
+  // le meme "sur n'importe quel format" (desktop large/bas, mobile
+  // etroit/haut...). Un simple backgroundPosition en % ne peut pas
+  // garantir ca : avec `cover`, un ecran etroit et haut (mobile) est deja
+  // cale par la HAUTEUR (aucune marge de rognage vertical disponible),
+  // alors qu'un ecran large et bas (desktop) est cale par la LARGEUR
+  // (marge de rognage vertical importante) -- la meme valeur en % n'a
+  // donc pas du tout le meme effet visuel selon le format. Solution :
+  // calculer a chaque resize le zoom minimal necessaire (>= celui de
+  // `cover`) pour qu'il existe assez de marge verticale afin de placer
+  // precisement le haut de l'escalier a GAP_PX sous le sous-titre, puis
+  // en deduire backgroundSize + backgroundPosition en pixels.
+  const subtitleRef = useRef<HTMLParagraphElement>(null)
+  const [vampireBgStyle, setVampireBgStyle] = useState<{ backgroundSize: string; backgroundPosition: string }>({
+    backgroundSize: 'cover',
+    backgroundPosition: 'center 38%',
+  })
+
+  useEffect(() => {
+    // Dimensions reelles du fichier /images/login-bg-vampire-test.png.
+    const IMG_W = 1024
+    const IMG_H = 1536
+    // Haut de l'escalier (bas de la porte vitree / premiere marche),
+    // mesure dans ce fichier source.
+    const STAIR_TOP_Y = 560
+    // Ecart voulu, mesure par Aurelie sur la capture annotee de Nicolas
+    // du 03/12 (ligne verte sous "Chalabre - 11230").
+    const GAP_PX = 22
+
+    function updateVampireBg() {
+      const subtitle = subtitleRef.current
+      if (!subtitle) return
+      const subtitleBottom = subtitle.getBoundingClientRect().bottom
+      const W = window.innerWidth
+      const H = window.innerHeight
+      const targetY = subtitleBottom + GAP_PX
+
+      const coverScale = Math.max(W / IMG_W, H / IMG_H)
+      const scaleForOffsetAtLeastZero = targetY > 0 ? targetY / STAIR_TOP_Y : 0
+      const scaleForOffsetWithinExcess = (H - targetY) / (IMG_H - STAIR_TOP_Y)
+      const scale = Math.max(coverScale, scaleForOffsetAtLeastZero, scaleForOffsetWithinExcess, 0.0001)
+
+      const scaledW = IMG_W * scale
+      const scaledH = IMG_H * scale
+      const offsetY = STAIR_TOP_Y * scale - targetY
+      const offsetX = (scaledW - W) / 2
+
+      setVampireBgStyle({
+        backgroundSize: `${scaledW}px ${scaledH}px`,
+        backgroundPosition: `${-offsetX}px ${-offsetY}px`,
+      })
+    }
+
+    updateVampireBg()
+    window.addEventListener('resize', updateVampireBg)
+    return () => window.removeEventListener('resize', updateVampireBg)
+  }, [])
 
   // Connexion Google — remise en place le 07/10/2026 à la demande de
   // Nicolas (voir le commentaire équivalent dans register/page.tsx pour
@@ -145,9 +215,8 @@ export default function LoginPage() {
         <div
           className="absolute inset-0"
           style={{
-            backgroundImage: "url('/images/login-bg-mobile.jpg')",
-            backgroundSize: 'auto 110%',
-            backgroundPosition: '51.6% calc(87% - 11px)',
+            backgroundImage: vampireActif ? "url('/images/login-bg-vampire-test.png')" : "url('/images/login-bg-mobile.jpg')",
+            ...(vampireActif ? vampireBgStyle : { backgroundSize: 'auto 110%', backgroundPosition: '51.6% calc(87% - 11px)' }),
           }}
         />
       </div>
@@ -155,7 +224,7 @@ export default function LoginPage() {
       {/* Logo + wordmark + tagline, centrés en haut. */}
       <div className="flex flex-col items-center px-6 pt-[71px] text-center md:pt-20">
         <Image
-          src="/images/logo-batisse-drawing.png"
+          src={vampireActif ? "/images/logo-batisse-blanc-vampire-test.png" : "/images/logo-batisse-drawing.png"}
           alt="La Bâtisse"
           width={1897}
           height={652}
@@ -165,10 +234,10 @@ export default function LoginPage() {
         {/* Même espace entre le dessin et "La Bâtisse" qu'entre "La
             Bâtisse" et "Chalabre - 11230" (demandé par Nicolas le
             27/09/2026) : les deux utilisent mt-2. */}
-        <h1 className="mt-2 font-serif text-5xl uppercase tracking-[0.1em] text-foreground md:text-6xl">
+        <h1 className={cn('mt-2 font-serif text-5xl uppercase tracking-[0.1em] md:text-6xl', vampireActif ? 'text-white' : 'text-foreground')}>
           La Bâtisse
         </h1>
-        <p className="mt-2 font-serif text-sm uppercase tracking-[0.25em] text-foreground md:text-base">
+        <p ref={subtitleRef} className={cn('mt-2 font-serif text-sm uppercase tracking-[0.25em] md:text-base', vampireActif ? 'text-white' : 'text-foreground')}>
           Chalabre - 11230
         </p>
       </div>
@@ -201,7 +270,10 @@ export default function LoginPage() {
             resserrant encore le padding du cadre (py-2 -> py-[3px]) et de
             chaque champ (py-2 -> py-1), sans toucher à la taille du texte
             (text-lg conservé). */}
-        <div className="mx-9 rounded-2xl card-canson px-6 py-[3px] shadow-lg md:mx-auto md:w-[370px]">
+        <div
+          className={cn('mx-9 rounded-2xl px-6 py-[3px] shadow-lg md:mx-auto md:w-[370px]', !vampireActif && 'card-canson')}
+          style={vampireActif ? coloredTextureStyle('#f2f6fa') : undefined}
+        >
           <input
             type="email"
             value={email}
@@ -247,7 +319,11 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="mx-9 mt-4 block w-[calc(100%-4.5rem)] rounded-2xl bg-[#393F2F] py-1.5 text-center font-serif text-sm font-semibold uppercase tracking-[0.08em] text-[#F5F1EF] disabled:opacity-50 md:mx-auto md:w-[370px]"
+          className={cn(
+            'mx-9 mt-4 block w-[calc(100%-4.5rem)] rounded-2xl py-1.5 text-center font-serif text-sm font-semibold uppercase tracking-[0.08em] disabled:opacity-50 md:mx-auto md:w-[370px]',
+            vampireActif ? 'text-card-foreground' : 'bg-[#393F2F] text-[#F5F1EF]'
+          )}
+          style={vampireActif ? coloredTextureStyle('#f2f6fa') : undefined}
         >
           {loading ? 'Connexion...' : 'Se connecter'}
         </button>
@@ -272,7 +348,11 @@ export default function LoginPage() {
           type="button"
           onClick={handleGoogleLogin}
           disabled={googleLoading}
-          className="mx-9 mt-4 flex w-[calc(100%-4.5rem)] items-center justify-center gap-3 rounded-2xl card-canson py-1.5 text-center font-serif text-sm font-semibold uppercase text-card-foreground shadow-lg disabled:opacity-50 md:mx-auto md:w-[370px]"
+          className={cn(
+            'mx-9 mt-4 flex w-[calc(100%-4.5rem)] items-center justify-center gap-3 rounded-2xl py-1.5 text-center font-serif text-sm font-semibold uppercase text-card-foreground shadow-lg disabled:opacity-50 md:mx-auto md:w-[370px]',
+            !vampireActif && 'card-canson'
+          )}
+          style={vampireActif ? coloredTextureStyle('#f2f6fa') : undefined}
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>

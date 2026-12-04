@@ -5,7 +5,8 @@ import Image from 'next/image'
 import { useId } from 'react'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { colorForName, colorForPaletteIndex, textureMultipliedColor } from '@/lib/colors'
+import { colorForName, colorForPaletteIndex, textureMultipliedColor, coloredTextureStyle } from '@/lib/colors'
+import { isThemeVampireActif } from '@/lib/theme-vampire'
 import type { Profile } from '@/types'
 
 // Bandeau du haut — refonte du 27/09/2026 demandée par Nicolas : plus
@@ -142,8 +143,15 @@ export function TopBanner({ profile, canSeeGestion }: { profile: Profile; canSee
   // Aurélie le 23/10/2026), alors que la couleur de départ est identique.
   const fillColor = textureMultipliedColor(badgeColor)
 
+  // Theme temporaire "soiree vampire" (voir src/lib/theme-vampire.ts) :
+  // bascule automatique par date -- le bandeau et le logo reprennent leur
+  // apparence habituelle (texture papier normale, dessin sans filtre)
+  // des que la fenetre se termine, sans qu'il faille revenir y toucher.
+  const vampireActif = isThemeVampireActif()
+
   return (
     <header
+      style={vampireActif ? coloredTextureStyle('#f2f6fa') : undefined}
       className={cn(
         // Même texture papier que le fond des pages (voir globals.css),
         // prolongée dans le bandeau du haut sur tous les onglets — demandé
@@ -160,7 +168,7 @@ export function TopBanner({ profile, canSeeGestion }: { profile: Profile; canSee
     >
       <Link href="/dashboard" aria-label="Retour à l'accueil" className="mt-[29.75px] flex items-start justify-center">
         <Image
-          src="/images/logo-batisse-drawing.png"
+          src={vampireActif ? "/images/logo-batisse-vampire-v6.png" : "/images/logo-batisse-drawing.png"}
           alt="La Bâtisse"
           width={1897}
           height={652}

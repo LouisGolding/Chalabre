@@ -16,6 +16,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { isPeriodCurrent } from '@/lib/task-periods'
 import { firstNameOnly, properCase, stayPhase } from '@/lib/utils'
 import { findClosestNameMatch } from '@/lib/fuzzy-name'
+import { isThemeVampireActif } from '@/lib/theme-vampire'
 
 // "25 décembre 2026" -> "25 DÉCEMBRE 2026", comme sur le visuel Photoshop
 // de Nicolas (27/09/2026) pour les dates du prochain séjour.
@@ -315,7 +316,11 @@ export default async function DashboardPage() {
         <div
           className="absolute inset-0"
           style={{
-            backgroundImage: "url('/images/accueil-bg-v2.jpg')",
+            // Theme temporaire "soiree vampire" (voir src/lib/theme-vampire.ts) :
+            // bascule automatique par date, normal: accueil-bg-v2.jpg.
+            backgroundImage: isThemeVampireActif()
+              ? "url('/images/accueil-bg-vampire-test.jpg')"
+              : "url('/images/accueil-bg-v2.jpg')",
             backgroundSize: 'cover',
             backgroundPosition: 'center center',
           }}

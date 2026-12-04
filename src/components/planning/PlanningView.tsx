@@ -42,6 +42,28 @@ import type { HouseSide } from '@/types'
 // drapeau à true pour réactiver l'ouverture au clic.
 const SHOW_BOOKING_EDIT_MODAL_ON_CLICK = false
 
+// Initiale du nom de famille pour les membres "invités" (family_group ===
+// 'friend') sur le planning (demande de Nicolas le 03/12/2026 : "je veux
+// que la première lettre de leur nom de famille figure"). Les comptes
+// "famille" (lalande/canat) gardent le prénom seul, règle demandée par
+// Nicolas le 19/09/2026 (voir plus bas) -- ceci n'en est pas une remise en
+// cause, seulement une exception scopée aux invités, pour les distinguer
+// entre eux (plusieurs invités peuvent partager un même prénom). Ne
+// s'applique qu'aux séjours d'un compte reconnu (booking.profiles) : un
+// accompagnant saisi en texte libre (guest_name, sans compte) garde le
+// prénom seul, faute de pouvoir déterminer de façon fiable s'il s'agit
+// d'un invité -- voir claude/decisions-aurelie-produit.md pour la
+// question encore ouverte sur ce deuxième cas.
+function planningBookingLabel(booking: { guest_name?: string | null; profiles?: { first_name: string; last_name: string; family_group: string } | null }): string {
+  if (booking.guest_name?.trim()) return firstNameOnly(booking.guest_name)
+  if (!booking.profiles?.first_name) return 'Séjour'
+  const firstName = properCase(booking.profiles.first_name)
+  if (booking.profiles.family_group === 'friend' && booking.profiles.last_name?.trim()) {
+    return `${firstName} ${booking.profiles.last_name.trim().charAt(0).toUpperCase()}.`
+  }
+  return firstName
+}
+
 export interface PlanningBooking {
   id: string
   // Titulaire du compte sur lequel ce séjour est enregistré (jamais
@@ -558,7 +580,7 @@ export function PlanningView({ bookings, onBookingsChange, events, currentUserId
       // Nicolas le 19/09/2026. Le choix de chambre (room_label) n'est pas
       // affiché sur le planning pour l'instant : cette fonctionnalité n'est
       // pas encore développée (voir points-a-regler-avec-louis.md).
-      const label = (booking.guest_name?.trim() && firstNameOnly(booking.guest_name)) || (booking.profiles?.first_name && properCase(booking.profiles.first_name)) || 'Séjour'
+      const label = planningBookingLabel(booking)
       const rowKey = `${side}::${label}`
       const sectionRows = bySection.get(side)!
 
@@ -1383,7 +1405,7 @@ export function PlanningView({ bookings, onBookingsChange, events, currentUserId
             check_in: editingBooking.check_in,
             check_out: editingBooking.check_out,
             house_side: editingBooking.house_side,
-            label: (editingBooking.guest_name?.trim() && firstNameOnly(editingBooking.guest_name)) || (editingBooking.profiles?.first_name && properCase(editingBooking.profiles.first_name)) || 'Séjour',
+            label: planningBookingLabel(editingBooking),
             ageRateHint: inferAgeRate(editingBooking),
           }}
           editable={canEditBooking(editingBooking, currentUserId)}
