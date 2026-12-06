@@ -21,3 +21,18 @@ export function isThemeVampireActif(now: Date = new Date()): boolean {
   const todayParis = now.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' })
   return todayParis >= THEME_VAMPIRE_START && todayParis <= THEME_VAMPIRE_END
 }
+
+// Message "nuit des immortels" (demande de Nicolas, 06/12/2026) : affiche
+// aux personnes dont le sejour couvre le 31/12/2026 (reveillon) un rappel
+// de tenue + d'apport (bouteille hard+soft, 30€ especes). Fait partie du
+// theme vampire temporaire -- ne s'affiche que si isThemeVampireActif()
+// est vrai en plus de cette condition de dates, jamais tout seul, pour
+// qu'il disparaisse automatiquement avec le reste du theme le 16/01/2027.
+// Bornes check_in/check_out toutes deux inclusives (meme convention que
+// stayPhase/isThemeVampireActif : le jour d'arrivee et le jour de depart
+// comptent comme presents).
+const NUIT_DES_IMMORTELS_DATE = '2026-12-31'
+
+export function coversNuitDesImmortels(checkIn: string, checkOut: string): boolean {
+  return checkIn <= NUIT_DES_IMMORTELS_DATE && checkOut >= NUIT_DES_IMMORTELS_DATE
+}

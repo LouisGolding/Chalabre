@@ -16,7 +16,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { isPeriodCurrent } from '@/lib/task-periods'
 import { firstNameOnly, properCase, stayPhase } from '@/lib/utils'
 import { findClosestNameMatch } from '@/lib/fuzzy-name'
-import { isThemeVampireActif } from '@/lib/theme-vampire'
+import { isThemeVampireActif, coversNuitDesImmortels } from '@/lib/theme-vampire'
 
 // "25 décembre 2026" -> "25 DÉCEMBRE 2026", comme sur le visuel Photoshop
 // de Nicolas (27/09/2026) pour les dates du prochain séjour.
@@ -387,6 +387,21 @@ export default async function DashboardPage() {
             <p className="mt-2 text-sm font-extrabold uppercase tracking-[0.12em] text-background md:text-base">
               {formatDateLong(nextBooking.check_in)} - {formatDateLong(nextBooking.check_out)}
             </p>
+
+            {/* Message "nuit des immortels" (demande de Nicolas, 06/12/2026) :
+                reveillon du 31/12 pendant le theme vampire temporaire -- voir
+                coversNuitDesImmortels dans theme-vampire.ts. Disparait avec le
+                reste du theme le 16/01/2027 (isThemeVampireActif), et ne
+                s'affiche que si CE sejour couvre bien le 31/12/2026. */}
+            {isThemeVampireActif() && coversNuitDesImmortels(nextBooking.check_in, nextBooking.check_out) && (
+              <div className="mt-4 max-w-md border border-background/60 px-4 py-3 text-sm font-light text-background md:text-base">
+                <p className="font-semibold">Préparez votre plus bel effet pour la nuit des immortels.</p>
+                <p className="mt-1">
+                  Merci d&apos;apporter chacun, une bouteille de hard + soft, ainsi que 30€ en espèces.
+                </p>
+                <p className="mt-1">Bon 31 à tous.</p>
+              </div>
+            )}
           </div>
         ) : (
           lastStaySentence && (
