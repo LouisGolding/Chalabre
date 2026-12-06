@@ -1031,7 +1031,20 @@ function StayEntry({
   }
 
   const handleValidate = async () => {
-    if (!dirty) {
+    // Correctif du 06/12/2026 (signale par Nicolas : meme apres avoir "valide"
+    // les cartes Aurelie/Otto generees par le toggle Famille, leur pastille CS
+    // restait a 0€ et rien n'apparaissait sur le planning). Verifie cote base
+    // (aucune ligne bookings/cs_payments, RLS insert non bloquante) : le bug
+    // etait ici. "dirty" compare les champs a leur snapshot de depart, qui
+    // pour une carte "membre famille" neuve est DEJA pre-rempli (lockedDates)
+    // avec les dates du titulaire -- donc rien n'est "modifie" si on clique
+    // Valider sans rien toucher, et ce garde-fou (pensé pour un sejour deja
+    // enregistre qu'on rouvre sans le changer : inutile de le re-sauver)
+    // fermait la carte SANS jamais appeler l'API de sauvegarde. On ne doit
+    // sauter l'appel que si ce sejour existe deja en base (hasSavedBooking) ;
+    // un sejour neuf (bookingId encore null) doit toujours etre envoye, meme
+    // sans aucune modification du pre-remplissage.
+    if (hasSavedBooking && !dirty) {
       setIsOpen(false)
       return
     }
