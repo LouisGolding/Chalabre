@@ -110,34 +110,29 @@
    45-75 = beige/sable habituel). */
 html.theme-vampire {
   --background: oklch(0.971 0.0068 247.9);
-  /* Correctif du 04/12/2026 (signale par Nicolas sur Planning/Budget/
-     Contacts/Guide de la maison : "c'est la couleur de fond des onglets
-     qui n'a pas encore changé"). Deux tentatives avant celle-ci :
-     1) meme ecart tres subtil qu'avec --background que dans le theme
-     normal (L=0.995/C=0.004) -- invisible a l'oeil, 247.9 ou pas.
-     2) alignee sur EXACTEMENT --background (L=0.971/C=0.0068) --
-     toujours quasi invisible UNE FOIS passee par le "lavage" de
-     .card-canson (voile blanc a 60% d'opacite + multiply avec la
-     texture papier, elle-meme a dominante chaude/beige -- voir
-     globals.css plus bas) : ce traitement dilue fortement n'importe
-     quelle teinte d'entree, et la texture chaude tire le resultat vers
-     le neutre/beige meme avec une teinte d'entree bleutee. Verifie par
-     rendu reel (Playwright, texture-papier.jpg + les deux blend-modes)
-     avant de choisir cette 3e valeur : il faut une teinte nettement plus
-     saturee et plus sombre en ENTREE pour qu'il en reste quelque chose
-     de visible en SORTIE, une fois le lavage applique. --card/--popover/
-     --sidebar sont donc desormais sensiblement plus saturees ET plus
-     sombres que --background (qui, lui, n'a pas ce lavage et reste a sa
-     valeur normale) -- resultat mesure proche de #eaedef (gris-bleu
-     "brume" clairement visible), tout en restant assez clair pour
-     garder le grain du papier lisible et un bon contraste avec le texte
-     (--card-foreground, inchange). */
-  --card: oklch(0.90 0.025 247.9);
-  --popover: oklch(0.90 0.025 247.9);
+  /* Correctif du 07/12/2026 -- Nicolas a precise la demande initiale du
+     04/12 ("c'est la couleur de fond des onglets qui n'a pas encore
+     changé") : il ne veut PAS une teinte recalculee independamment pour
+     --card, mais la MEME couleur, exactement, que celle deja utilisee
+     pour le bandeau du haut pendant le theme vampire (TopBanner.tsx,
+     coloredTextureStyle('#f2f6fa')) -- par souci de coherence, meme si
+     ca reste subtil une fois passe par le "lavage" de .card-canson
+     (voile blanc 60% + multiply texture papier, voir plus bas) : #f2f6fa
+     converti en oklch donne (0.9713 0.0068 247.9), c'est-a-dire -- a
+     l'arrondi pres -- exactement la valeur de --background ci-dessus
+     (sans etre une erreur : le bandeau a visiblement ete fait a partir
+     de cette meme valeur). Explicitement valide par Nicolas le
+     07/12/2026 malgre ce fait, de preference a la teinte plus saturee
+     testee juste avant (0.90/0.025, plus visible mais differente du
+     bandeau). Ne touche ni --background ni les pastilles CS (qui ne
+     lisent pas --card/--popover, voir .pill-canson-hover) : seulement
+     les onglets/widgets (.card-canson, composant Card). */
+  --card: oklch(0.9713 0.0068 247.9);
+  --popover: oklch(0.9713 0.0068 247.9);
   --secondary: oklch(0.94 0.012 247.9);
   --muted: oklch(0.95 0.009 247.9);
   --accent: oklch(0.94 0.015 247.9);
-  --sidebar: oklch(0.90 0.025 247.9);
+  --sidebar: oklch(0.9713 0.0068 247.9);
   --sidebar-accent: oklch(0.94 0.015 247.9);
 }
 
