@@ -395,7 +395,7 @@ export default async function DashboardPage() {
                 s'affiche que si CE sejour couvre bien le 31/12/2026. */}
             {isThemeVampireActif() && coversNuitDesImmortels(nextBooking.check_in, nextBooking.check_out) && (
               <div className="mt-4 max-w-md border border-background/60 px-4 py-3 text-sm font-light text-background md:text-base">
-                <p className="font-semibold">Préparez votre plus bel effet pour la nuit des immortels.</p>
+                <p className="font-semibold uppercase tracking-[0.08em]">Préparez votre plus bel effet pour la nuit des immortels.</p>
                 <p className="mt-1">
                   Merci d&apos;apporter chacun, une bouteille de hard + soft, ainsi que 30€ en espèces.
                 </p>
