@@ -284,7 +284,7 @@ export function TileNav({ role }: { role: UserRole }) {
         <div
           aria-hidden="true"
           className={cn(
-            "absolute inset-0 bg-background bg-[url('/images/texture-papier.jpg')] bg-repeat bg-[length:307px_205px] transition-opacity duration-[1500ms] ease-in-out dark:bg-none",
+            'nav-canson absolute inset-0 transition-opacity duration-[1500ms] ease-in-out',
             isExpanded ? 'opacity-100' : 'opacity-0'
           )}
         />

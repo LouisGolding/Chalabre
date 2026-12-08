@@ -260,6 +260,30 @@ html.theme-vampire {
     background-image: none;
   }
 
+  /* Correctif du 08/12/2026 (suite de celui sur body ci-dessus, demande
+     de Nicolas : etendre le meme traitement a TOUT ce qui porte le
+     "beige canson" brut -- le bandeau du bas (BottomNav.tsx) et le fond
+     de la grille d'onglets depliee (TileNav.tsx), qui utilisaient
+     jusqu'ici la meme construction que l'ancien body (bg-background +
+     texture opaque, aucun blend-mode) : invisibles en theme normal
+     (--background deja presque blanc) mais aussi inchanges en theme
+     vampire, pendant que le bandeau du haut changeait bien de teinte.
+     Classe partagee plutot que dupliquer la regle -- remplace dans ces
+     deux composants les classes Tailwind bg-background/bg-[url(...)]
+     qu'elle duplique. */
+  .nav-canson {
+    background-color: var(--background);
+    background-image: url('/images/texture-papier.jpg');
+    background-repeat: repeat;
+    background-size: 307px 205px;
+  }
+  .dark .nav-canson {
+    background-image: none;
+  }
+  html.theme-vampire .nav-canson {
+    background-blend-mode: multiply;
+  }
+
   /* Icone "croix occitane" de la poignee de TileNav (23/10/2026,
      demande d'Aurelie : remplace la fleche ChevronUp). Fournie en PNG
      (silhouette noire sur fond transparent, voir

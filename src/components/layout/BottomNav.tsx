@@ -157,8 +157,7 @@ export function BottomNav({ role }: { role: UserRole }) {
         // correction, voir son historique). Toujours transparent sur
         // l'accueil : la photo plein écran doit continuer à se voir ici
         // comme partout ailleurs sur cette page.
-        !hasPhotoBackground &&
-          "bg-background bg-[url('/images/texture-papier.jpg')] bg-repeat bg-[length:307px_205px] dark:bg-none"
+        !hasPhotoBackground && 'nav-canson'
       )}
     >
       {items.map((item, i) => (
