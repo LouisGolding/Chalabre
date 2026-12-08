@@ -197,6 +197,28 @@ html.theme-vampire {
     background-image: none;
   }
 
+  /* Correctif du 08/12/2026 (signale par Nicolas : le fond de page ne
+     semblait jamais changer de couleur avec le theme vampire, alors que
+     --background est bien bascule plus haut dans ce fichier, bloc
+     html.theme-vampire). Cause : ci-dessus, body pose la texture papier
+     en mode de fusion "normal" (valeur par defaut, aucun blend-mode
+     precise) -- la photo, opaque, recouvre donc entierement la couleur
+     en dessous quelle qu'elle soit. Invisible en theme normal (ou
+     --background est deja presque blanc, la difference ne se voit
+     pas), mais ca empechait aussi tout changement visible en vampire.
+     En multipliant la texture avec la couleur -- comme le fait deja
+     TopBanner.tsx pour le bandeau (coloredTextureStyle) -- le fond de
+     page adopte enfin la meme teinte bleu-gris que le bandeau pendant
+     le theme vampire (meme valeur de --background, meme texture) :
+     c'est la couleur que Nicolas a confirmee preferer le 08/12/2026.
+     Scope volontairement limite a html.theme-vampire : le theme normal
+     reste pixel pour pixel identique a avant, et .pill-canson-hover
+     (pastilles CS, meme souci mais explicitement laissees de cote par
+     Nicolas) n'est pas touche. */
+  html.theme-vampire body {
+    background-blend-mode: multiply;
+  }
+
   /* Texture "canson" pour les widgets/pastilles a fond blanc/beige
      (Guide de la maison, Contacts, Entretien, Realisations, "Ajouter
      un sejour"...) -- demande par Nicolas le 29/09/2026, puis
