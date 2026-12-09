@@ -171,9 +171,19 @@ export default async function AdminPage() {
   //    fantôme ne réapparaîtra.
   const familyGroupById = new Map((profiles ?? []).map((p) => [p.id, p.family_group]))
   const lastNameById = new Map((profiles ?? []).map((p) => [p.id, p.last_name]))
-  const profileIdByFirstName: { id: string; firstName: string }[] = (profiles ?? []).map((p) => ({
+  // Correctif du 09/12/2026 (signale par Aurelie, cas d'Alexandre : ses
+  // deux sejours -- saisis avec son nom COMPLET "Alexandre Lalande" -- ne
+  // remontaient nulle part dans son historique/total CS sur cette page).
+  // Cause : la detection d'homonyme ci-dessous ne comparait le guest_name
+  // qu'au PRENOM seul de chaque compte (jamais "prenom nom"), alors que
+  // findClosestNameMatch compare des chaines entieres -- "Alexandre
+  // Lalande" ne peut jamais matcher "Alexandre" seul (trop d'ecart). Les
+  // deux graphies (prenom seul, ou prenom+nom) sont donc desormais
+  // proposees comme candidats pour chaque compte, meme principe deja
+  // utilise partout ailleurs (planning/page.tsx, cs-balance.ts).
+  const profileNameCandidatesById: { id: string; candidates: string[] }[] = (profiles ?? []).map((p) => ({
     id: p.id,
-    firstName: p.first_name,
+    candidates: [p.first_name, `${p.first_name} ${p.last_name}`],
   }))
 
   const csByUser = new Map<string, { total: number; paid: number }>()
@@ -192,12 +202,11 @@ export default async function AdminPage() {
     }
     // Cas 1/ ci-dessus : homonyme d'un compte existant -- fusionné dans
     // ce compte, jamais dans csByGuest.
-    const homonymIndex = findClosestNameMatch(
-      guestName,
-      profileIdByFirstName.map((p) => p.firstName)
+    const homonym = profileNameCandidatesById.find(
+      (p) => findClosestNameMatch(guestName, p.candidates) !== -1
     )
-    if (homonymIndex !== -1) {
-      const matchedId = profileIdByFirstName[homonymIndex].id
+    if (homonym) {
+      const matchedId = homonym.id
       const agg = csByUser.get(matchedId) ?? { total: 0, paid: 0 }
       for (const p of b.cs_payments) {
         agg.total += Number(p.amount)
