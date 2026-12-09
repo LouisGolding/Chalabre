@@ -7,6 +7,7 @@ import { SavedStayInfo, FamilyMemberOption, DelegatedStay } from '@/components/d
 import { colorForName, colorForPaletteIndex } from '@/lib/colors'
 import type { FamilyGroup, HouseSide, Profile, CSPayment } from '@/types'
 import type { CsBalanceResult } from '@/lib/cs-balance'
+import { canEditAnyBookingFromPlanning } from '@/lib/members-access'
 
 interface BookingData {
   id: string
@@ -182,6 +183,13 @@ export function PlanningPageClient({
     if (myOwnBookingsState.some((b) => b.id === bookingId)) setSelectedOwnBookingId(bookingId)
   }
 
+  // Demande d'Aurélie le 09/12/2026 : clic droit sur n'importe quel séjour du
+  // planning pour le modifier/supprimer, réservé au compte "Nicolas
+  // Lalande" (voir lib/members-access.ts). Calculé ici (composant client qui
+  // reçoit déjà `profile` en entier) pour ne pas toucher la page serveur
+  // planning/page.tsx.
+  const canEditAnyBooking = canEditAnyBookingFromPlanning(profile)
+
   return (
     <>
       <ReserverSejour
@@ -204,6 +212,7 @@ export function PlanningPageClient({
         onSelectOwnBooking={handleSelectOwnBooking}
         events={planningEvents}
         currentUserId={currentUserId}
+        canEditAnyBooking={canEditAnyBooking}
       />
     </>
   )

@@ -40,3 +40,19 @@ export function canAccessMembresTab(
   if (!profile || profile.role !== 'admin') return false
   return ALLOWED_FULL_NAMES.has(normalizedFullName(profile.first_name, profile.last_name))
 }
+
+// Demande d'Aurélie le 09/12/2026 : fonctionnalité "clic droit sur n'importe
+// quel séjour du planning pour le modifier ou le supprimer", réservée
+// UNIQUEMENT au compte "Nicolas Lalande" (pas "tout admin" — volontairement
+// plus restrictif que canAccessMembresTab ci-dessus, qui liste 4 personnes).
+// Le serveur (route /api/bookings/quick, POST + DELETE) autorise déjà tout
+// compte role==='admin' à modifier/supprimer n'importe quel séjour ; cette
+// fonction ne fait que décider qui voit l'option côté client.
+const ALLOWED_FULL_NAMES_EDIT_ANY_BOOKING = new Set(['nicolas lalande'])
+
+export function canEditAnyBookingFromPlanning(
+  profile: { first_name?: string | null; last_name?: string | null } | null | undefined
+): boolean {
+  if (!profile) return false
+  return ALLOWED_FULL_NAMES_EDIT_ANY_BOOKING.has(normalizedFullName(profile.first_name, profile.last_name))
+}

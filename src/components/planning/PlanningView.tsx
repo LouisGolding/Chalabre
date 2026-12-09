@@ -169,6 +169,17 @@ interface PlanningViewProps {
   // jusqu'ici qu'UN SEUL séjour "titulaire" à la fois (voir
   // PlanningPageClient.tsx, myOwnBookingsState/selectedOwnBookingId).
   onSelectOwnBooking?: (bookingId: string) => void
+  // Demande d'Aurélie le 09/12/2026 : sur le compte "Nicolas Lalande"
+  // uniquement (voir canEditAnyBookingFromPlanning dans lib/members-access.ts,
+  // calculé par PlanningPageClient.tsx), un clic droit sur N'IMPORTE QUEL
+  // séjour (même pas le sien) ouvre la modale d'édition en mode modifiable,
+  // pour le modifier ou le supprimer -- voir le handler onContextMenu posé
+  // sur chaque bande colorée, et editable sur <BookingEditModal> plus bas.
+  // Le serveur (/api/bookings/quick) autorisait déjà cette opération pour
+  // tout compte admin ; ceci ne fait que l'exposer côté client, pour cette
+  // seule personne, sans toucher à canEditBooking (qui reste la règle pour
+  // tout le monde d'autre, glisser compris).
+  canEditAnyBooking?: boolean
 }
 
 type ViewMode = 'week' | 'fortnight' | 'month' | 'year'
@@ -304,7 +315,15 @@ interface DragState {
   moved: boolean
 }
 
-export function PlanningView({ bookings, onBookingsChange, events, currentUserId, onDatesPersisted, onSelectOwnBooking }: PlanningViewProps) {
+export function PlanningView({
+  bookings,
+  onBookingsChange,
+  events,
+  currentUserId,
+  onDatesPersisted,
+  onSelectOwnBooking,
+  canEditAnyBooking = false,
+}: PlanningViewProps) {
   const [currentDate, setCurrentDate] = useState(new Date())
   // Vue par défaut : "semaine" au premier rendu (valeur neutre, identique
   // cote serveur et cote client, pour eviter tout flash d'hydratation),
@@ -1304,6 +1323,17 @@ export function PlanningView({ bookings, onBookingsChange, events, currentUserId
                           // déclencher les deux à la fois (voir canDrag plus haut).
                           onTouchStart={canDrag ? (e) => e.stopPropagation() : undefined}
                           onTouchEnd={canDrag ? (e) => e.stopPropagation() : undefined}
+                          onContextMenu={
+                            canEditAnyBooking
+                              ? (e) => {
+                                  e.preventDefault()
+                                  e.stopPropagation()
+                                  if (!booking) return
+                                  setModalError(null)
+                                  setEditingBookingId(seg.id)
+                                }
+                              : undefined
+                          }
                           onClick={() => {
                             if (justDraggedRef.current) return
                             if (!ownedByViewer) {
@@ -1429,7 +1459,7 @@ export function PlanningView({ bookings, onBookingsChange, events, currentUserId
             label: planningBookingLabel(editingBooking),
             ageRateHint: inferAgeRate(editingBooking),
           }}
-          editable={canEditBooking(editingBooking, currentUserId)}
+          editable={canEditAnyBooking || canEditBooking(editingBooking, currentUserId)}
           saving={savingBookingId === editingBooking.id}
           error={modalError}
           onClose={() => {
