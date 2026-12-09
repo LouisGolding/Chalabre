@@ -100,7 +100,7 @@ export default async function PlanningPage() {
     // déjà attribuée à la personne, la même que sur le planning).
     supabase
       .from('profiles')
-      .select('id, first_name, last_name, family_group, color_hue'),
+      .select('id, first_name, last_name, family_group, color_hue, nuclear_family'),
     supabase
       .from('guest_people')
       .select('name, family_group, color_hue, created_by'),
@@ -288,6 +288,64 @@ export default async function PlanningPage() {
     const family = (g.family_group as FamilyGroup | null) ?? (g.created_by ? familyById.get(g.created_by) : undefined)
     if (family) colorByName.set(key, { family, index: g.color_hue })
   }
+  // Correctif du 09/12/2026 (signale par Aurelie : son sejour d'octobre --
+  // sur son propre compte, auto-etiquete "Aurelie" sans accent -- et celui
+  // de decembre -- saisi par Nicolas via le toggle Famille, guest_name
+  // "Aurelie Foure" -- apparaissaient sur DEUX lignes differentes du
+  // planning, alors que c'est la meme personne). Cause : le regroupement
+  // des lignes (rowKey dans PlanningView.tsx) se faisait jusqu'ici
+  // uniquement sur le texte affiche, sans jamais verifier si un
+  // accompagnant en texte libre correspond en realite a un compte deja
+  // connu -- a la difference de la couleur (resolveColor ci-dessous) ou du
+  // solde CS (cs-balance.ts), qui le font deja. Meme principe applique
+  // ici : pour un sejour avec guest_name, on cherche d'abord si ca
+  // correspond au TITULAIRE du compte qui a saisi ce sejour (auto-
+  // etiquetage), puis a un membre de SA famille nucleaire (meme foyer) --
+  // jamais une recherche globale parmi tous les comptes du site (risque
+  // d'homonymie, deja signale ailleurs dans ce fichier) -- et si ca
+  // correspond, le sejour est rattache a ce vrai profil (meme ligne, meme
+  // nom canonique) au lieu de rester sur une ligne a part faite du texte
+  // tape. Voir resolved_profile dans PlanningBooking (PlanningView.tsx).
+  type ColorProfileRow = {
+    id: string
+    first_name: string
+    last_name: string
+    family_group: string
+    color_hue: number | null
+    nuclear_family: string | null
+  }
+  const profileById = new Map<string, ColorProfileRow>(
+    (allProfilesForColor ?? []).map((p) => [p.id, p as ColorProfileRow])
+  )
+  const profilesByNuclearFamily = new Map<string, ColorProfileRow[]>()
+  for (const p of (allProfilesForColor ?? []) as ColorProfileRow[]) {
+    if (!p.nuclear_family) continue
+    const list = profilesByNuclearFamily.get(p.nuclear_family) ?? []
+    list.push(p)
+    profilesByNuclearFamily.set(p.nuclear_family, list)
+  }
+  type ResolvedPerson = { id: string; first_name: string; last_name: string; family_group: string }
+  function resolvePersonForGuest(registrantId: string | undefined, guestName: string | null | undefined): ResolvedPerson | null {
+    const guest = guestName?.trim()
+    if (!guest || !registrantId) return null
+    const registrant = profileById.get(registrantId)
+    if (!registrant) return null
+    const selfCandidates = [registrant.first_name, `${registrant.first_name} ${registrant.last_name}`]
+    if (findClosestNameMatch(guest, selfCandidates) !== -1) {
+      return { id: registrant.id, first_name: registrant.first_name, last_name: registrant.last_name, family_group: registrant.family_group }
+    }
+    if (registrant.nuclear_family) {
+      for (const mate of profilesByNuclearFamily.get(registrant.nuclear_family) ?? []) {
+        if (mate.id === registrant.id) continue
+        const candidates = [mate.first_name, `${mate.first_name} ${mate.last_name}`]
+        if (findClosestNameMatch(guest, candidates) !== -1) {
+          return { id: mate.id, first_name: mate.first_name, last_name: mate.last_name, family_group: mate.family_group }
+        }
+      }
+    }
+    return null
+  }
+
   const resolveColor = buildColorResolver(colorByName)
   // Même correspondance, mais renvoie la référence de palette (famille +
   // index) plutôt que la couleur CSS prête à l'emploi — c'est ce dont
@@ -493,6 +551,10 @@ export default async function PlanningPage() {
             date_of_birth: profileObj.date_of_birth ?? null,
           }
         : null,
+      // Voir resolvePersonForGuest plus haut (correctif du 09/12/2026) :
+      // regroupe ce sejour sur la ligne du vrai compte quand guest_name
+      // correspond au titulaire ou a un membre de sa famille nucleaire.
+      resolved_profile: resolvePersonForGuest(b.user_id, b.guest_name),
       color: resolveColor(
         b.guest_name ?? null,
         profileObj?.family_group as FamilyGroup | undefined,

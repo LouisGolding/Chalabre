@@ -54,7 +54,20 @@ const SHOW_BOOKING_EDIT_MODAL_ON_CLICK = false
 // prénom seul, faute de pouvoir déterminer de façon fiable s'il s'agit
 // d'un invité -- voir claude/decisions-aurelie-produit.md pour la
 // question encore ouverte sur ce deuxième cas.
-function planningBookingLabel(booking: { guest_name?: string | null; profiles?: { first_name: string; last_name: string; family_group: string } | null }): string {
+function planningBookingLabel(booking: {
+  guest_name?: string | null
+  profiles?: { first_name: string; last_name: string; family_group: string } | null
+  resolved_profile?: { id: string; first_name: string; last_name: string; family_group: string } | null
+}): string {
+  // Correctif du 09/12/2026 (voir resolved_profile, calcule cote serveur
+  // dans planning/page.tsx) : un accompagnant en texte libre qui
+  // correspond en realite a un compte connu (le titulaire lui-meme, ou un
+  // membre de sa famille nucleaire) prend le nom canonique de ce compte,
+  // pas le texte tel que tape -- evite par exemple "Aurelie" (auto-
+  // etiquete, sans accent) et "Aurelie Foure" (accompagnant saisi par
+  // quelqu'un d'autre) d'afficher deux libelles differents pour la meme
+  // personne.
+  if (booking.resolved_profile) return properCase(booking.resolved_profile.first_name)
   if (booking.guest_name?.trim()) return firstNameOnly(booking.guest_name)
   if (!booking.profiles?.first_name) return 'Séjour'
   const firstName = properCase(booking.profiles.first_name)
@@ -92,6 +105,14 @@ export interface PlanningBooking {
     // séjour déjà saisi — voir inferAgeRate plus bas.
     date_of_birth?: string | null
   } | null
+  // Identite reelle resolue cote serveur quand `guest_name` correspond en
+  // realite a un compte connu (voir resolvePersonForGuest dans
+  // planning/page.tsx) -- sert a regrouper ce sejour sur LA MEME ligne
+  // que le reste des sejours de cette personne (voir planningBookingLabel
+  // et rowKey plus bas), plutot que sur une ligne a part faite du texte
+  // tape. null/absent si aucune correspondance fiable (vrai invite sans
+  // compte).
+  resolved_profile?: { id: string; first_name: string; last_name: string; family_group: string } | null
   // Tranche d'âge mémorisée sur ce séjour (26/10/2026, voir
   // migration_booking_age_bracket.sql) — prioritaire sur la déduction
   // par date de naissance dans inferAgeRate ci-dessous. Absente (null)
@@ -581,7 +602,7 @@ export function PlanningView({ bookings, onBookingsChange, events, currentUserId
       // affiché sur le planning pour l'instant : cette fonctionnalité n'est
       // pas encore développée (voir points-a-regler-avec-louis.md).
       const label = planningBookingLabel(booking)
-      const rowKey = `${side}::${label}`
+      const rowKey = booking.resolved_profile ? `${side}::profile:${booking.resolved_profile.id}` : `${side}::${label}`
       const sectionRows = bySection.get(side)!
 
       if (!sectionRows.has(rowKey)) {
