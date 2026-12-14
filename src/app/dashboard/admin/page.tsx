@@ -1,7 +1,7 @@
 import { PageTitle } from '@/components/layout/PageTitle'
 import { occupantDisplayName, properCase, firstNameOnly } from '@/lib/utils'
 import { UNKNOWN_DATE_OF_BIRTH } from '@/lib/profile'
-import { findClosestNameMatch } from '@/lib/fuzzy-name'
+import { findClosestNameMatch, normalizeName } from '@/lib/fuzzy-name'
 import { canAccessMembresTab } from '@/lib/members-access'
 import { getCurrentUserAndProfile } from '@/lib/auth/current-user'
 import { redirect } from 'next/navigation'
@@ -202,7 +202,25 @@ export default async function AdminPage() {
     }
     // Cas 1/ ci-dessus : homonyme d'un compte existant -- fusionné dans
     // ce compte, jamais dans csByGuest.
-    const homonym = profileNameCandidatesById.find(
+    //
+    // Correctif du 14/12/2026 (signale par Aurelie : "Noé Berreby doit
+    // 45€" alors qu'il n'a jamais rien saisi) : le 45€ venait en realite
+    // du sejour de Zoé de Barbarin elle-meme (guest_name="Zoé", saisi par
+    // elle-meme). .find() s'arretait sur le PREMIER profil dont au moins
+    // un candidat passait findClosestNameMatch, meme approximatif (ici
+    // "Noé", a une lettre pres de "Zoé" -- 1 seule difference sur un nom
+    // de 3 lettres reste sous le seuil de tolerance) -- et "Berreby" tri
+    // avant "de Barbarin" par ordre alphabetique de nom de famille
+    // (requete triee sur last_name), donc Noé passait avant Zoé. On
+    // cherche desormais d'abord une correspondance EXACTE (accents/casse
+    // pres) parmi TOUS les comptes, et seulement a defaut on retombe sur
+    // la recherche approximative -- une correspondance exacte (ex. Zoé se
+    // saisissant elle-meme) doit toujours l'emporter sur une simple
+    // ressemblance avec quelqu'un d'autre.
+    const exactHomonym = profileNameCandidatesById.find((p) =>
+      p.candidates.some((c) => normalizeName(c) === normalizeName(guestName))
+    )
+    const homonym = exactHomonym ?? profileNameCandidatesById.find(
       (p) => findClosestNameMatch(guestName, p.candidates) !== -1
     )
     if (homonym) {
