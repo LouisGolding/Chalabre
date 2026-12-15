@@ -14,6 +14,12 @@ export interface StayRow {
   status: 'paid' | 'pending' | 'overdue' | 'none'
   paidAt: string | null
   stripeId: string | null
+  // Ajouté le 15/12/2026 (demande d'Aurélie, cas d'Alexandre payant en
+  // espèces à Guy) : 'cash' quand le paiement a été enregistré
+  // manuellement en espèces (voir admin/page.tsx) -- affiche alors "Payé
+  // en espèces" à la place du Stripe ID (toujours vide dans ce cas) dans
+  // la dernière colonne du tableau.
+  paymentMethod: string | null
   year: number
 }
 
@@ -96,7 +102,7 @@ export function StaysHistory({ rows }: { rows: StayRow[] }) {
             <th className="pb-2 font-medium text-right">Montant</th>
             <th className="pb-2 font-medium">Statut</th>
             <th className="pb-2 font-medium">Payé le</th>
-            <th className="pb-2 font-medium text-xs text-stone-300">Stripe ID</th>
+            <th className="pb-2 font-medium text-xs text-stone-300">Détail paiement</th>
           </tr>
         </thead>
         <tbody>
@@ -135,7 +141,7 @@ export function StaysHistory({ rows }: { rows: StayRow[] }) {
                       </td>
                       <td className="py-2 text-xs text-stone-400">{p.paidAt ? formatDate(p.paidAt) : '—'}</td>
                       <td className="py-2 text-xs text-stone-300 font-mono truncate max-w-[120px]">
-                        {p.stripeId ?? '—'}
+                        {p.paymentMethod === 'cash' ? 'Payé en espèces' : p.stripeId ?? '—'}
                       </td>
                     </tr>
                   ))}

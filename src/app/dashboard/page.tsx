@@ -397,7 +397,7 @@ export default async function DashboardPage() {
               <div className="mt-4 max-w-md border border-background/60 px-4 py-3 text-sm font-light text-background md:text-base">
                 <p className="font-semibold uppercase tracking-[0.08em]">Préparez votre plus bel effet pour la nuit des immortels.</p>
                 <p className="mt-1">
-                  Merci d&apos;apporter chacun, une bouteille de hard + soft, ainsi que 30€ en espèces.
+                  Merci d&apos;apporter chacun, une bouteille de hard + soft, ainsi que 40€ en espèces.
                 </p>
                 <p className="mt-1">Bon 31 à tous.</p>
               </div>

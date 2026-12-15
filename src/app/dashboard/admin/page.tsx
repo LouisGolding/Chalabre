@@ -19,6 +19,12 @@ type NestedCsPayment = {
   status: string
   paid_at: string | null
   stripe_payment_intent_id: string | null
+  // Ajouté le 15/12/2026 (demande d'Aurélie, cas d'Alexandre payant en
+  // espèces à Guy) : déjà en base (webhook Stripe : 'card'/'link'), mais
+  // jusqu'ici jamais remonté jusqu'à StaysHistory.tsx -- sert à afficher
+  // "Payé en espèces" plutôt qu'un Stripe ID vide pour un règlement
+  // enregistré manuellement en cash (voir stayRows plus bas).
+  payment_method: string | null
 }
 
 type BookingRow = {
@@ -122,7 +128,7 @@ export default async function AdminPage() {
     // l'historique, voir StaysHistory.tsx).
     supabase
       .from('bookings')
-      .select('id, user_id, check_in, check_out, guest_name, profiles(first_name, last_name, family_group), cs_payments(amount, status, paid_at, stripe_payment_intent_id)')
+      .select('id, user_id, check_in, check_out, guest_name, profiles(first_name, last_name, family_group), cs_payments(amount, status, paid_at, stripe_payment_intent_id, payment_method)')
       .order('check_in', { ascending: false }),
     // Nouveau widget "Historique des pannes" (26/10/2026, demande
     // d'Aurélie) -- voir IncidentsHistory.tsx. Table déjà en place
@@ -363,6 +369,7 @@ export default async function AdminPage() {
       status: aggregateStatus(b.cs_payments),
       paidAt: lastPaid?.paid_at ?? null,
       stripeId: lastPaid?.stripe_payment_intent_id ?? null,
+      paymentMethod: lastPaid?.payment_method ?? null,
       year: new Date(b.check_in).getFullYear(),
     }
   })
