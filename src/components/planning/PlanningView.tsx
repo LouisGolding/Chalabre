@@ -66,8 +66,19 @@ function planningBookingLabel(booking: {
   // pas le texte tel que tape -- evite par exemple "Aurelie" (auto-
   // etiquete, sans accent) et "Aurelie Foure" (accompagnant saisi par
   // quelqu'un d'autre) d'afficher deux libelles differents pour la meme
-  // personne.
-  if (booking.resolved_profile) return properCase(booking.resolved_profile.first_name)
+  // personne. Corrige le 16/12/2026 (bug signale par Aurelie : Theo
+  // Berrebi, "invite", avait saisi son propre nom complet comme
+  // accompagnant sur son propre sejour -- resolved_profile le renvoyait
+  // alors vers lui-meme, mais cette branche ne reappliquait pas la regle
+  // "invite -> initiale du nom" ci-dessous, contrairement a la branche
+  // booking.profiles : "Theo" s'affichait seul au lieu de "Theo B.").
+  if (booking.resolved_profile) {
+    const resolvedFirstName = properCase(booking.resolved_profile.first_name)
+    if (booking.resolved_profile.family_group === 'friend' && booking.resolved_profile.last_name?.trim()) {
+      return `${resolvedFirstName} ${booking.resolved_profile.last_name.trim().charAt(0).toUpperCase()}.`
+    }
+    return resolvedFirstName
+  }
   if (booking.guest_name?.trim()) return firstNameOnly(booking.guest_name)
   if (!booking.profiles?.first_name) return 'Séjour'
   const firstName = properCase(booking.profiles.first_name)
