@@ -355,6 +355,30 @@ html.theme-vampire {
     -webkit-mask-position: center;
     mask-position: center;
   }
+
+  /* Signal "il y a quelque chose ici" avant le tout premier clic sur la
+     croix occitane (16/12/2026, demande d'Aurelie) : remplace l'ancienne
+     ouverture automatique puis fermeture de la grille a l'arrivee sur
+     l'accueil (HOME_PEEK_DELAY_MS, retiree de TileNav.tsx le meme jour)
+     -- desormais la grille reste fermee par defaut partout, y compris
+     l'accueil, et c'est la croix elle-meme qui tourne, en boucle,
+     jusqu'au premier clic (jamais revu ensuite une fois clique -- voir
+     la memorisation dans le navigateur via localStorage, TileNav.tsx).
+     Meme mouvement, duree et allure que la rotation au clic (-180deg,
+     1500ms, ease-in-out, voir .icon-croix-occitane ci-dessus) -- juste
+     repete indefiniment via alternate plutot que joue une seule fois,
+     exactement comme .cs-pill-pulse plus haut dans ce fichier. */
+  @keyframes icon-croix-occitane-spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(-180deg);
+    }
+  }
+  .icon-croix-occitane-spin {
+    animation: icon-croix-occitane-spin 1500ms ease-in-out infinite alternate;
+  }
   html {
     @apply font-sans;
   }
