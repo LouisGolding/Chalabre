@@ -77,6 +77,7 @@ export default async function MesPaiementsPage() {
                     Séjour du {formatDate(p.bookings?.check_in)} au {formatDate(p.bookings?.check_out)}
                   </p>
                   <p className="text-xs text-stone-400">Contribution séjour</p>
+                  {p.status === 'overdue' && <p className="text-sm font-semibold text-red-700">Le paiement n’est pas passé</p>}
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="font-semibold text-red-600">{formatCurrency(p.amount)}</span>
@@ -109,6 +110,7 @@ export default async function MesPaiementsPage() {
                 <div>
                   <p className="font-medium text-sm">{p.month}</p>
                   <p className="text-xs text-stone-400">Taxe mensuelle</p>
+                  {p.status === 'overdue' && <p className="text-sm font-semibold text-red-700">Le paiement n’est pas passé</p>}
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="font-semibold text-orange-600">{formatCurrency(p.amount)}</span>

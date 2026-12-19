@@ -9,14 +9,16 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { UNKNOWN_DATE_OF_BIRTH } from '@/lib/profile'
-import { properCase, parseFrenchDate, formatFrenchDateInput, formatDateInputValue } from '@/lib/utils'
+import { BirthDateField } from '@/components/profil/BirthDateField'
+import { parseOwnBirthDate } from '@/lib/birth-date'
+import { properCase, formatFrenchDateInput } from '@/lib/utils'
 import type { FamilyGroup, Profile } from '@/types'
 
 export function CompleteProfileForm({ profile }: { profile: Profile }) {
   const [firstName, setFirstName] = useState(profile.first_name ?? '')
   const [lastName, setLastName] = useState(profile.last_name ?? '')
   // Texte libre "JJ/MM/AAAA" plutôt qu'un calendrier (27/10/2026, voir
-  // parseFrenchDate/formatFrenchDateInput dans src/lib/utils.ts) --
+  // BirthDateField) --
   // pré-rempli à partir de l'ISO déjà connu, le cas échéant.
   const [dateOfBirth, setDateOfBirth] = useState(
     profile.date_of_birth === UNKNOWN_DATE_OF_BIRTH ? '' : formatFrenchDateInput(profile.date_of_birth)
@@ -31,9 +33,9 @@ export function CompleteProfileForm({ profile }: { profile: Profile }) {
     e.preventDefault()
     setError(null)
 
-    const isoDateOfBirth = parseFrenchDate(dateOfBirth)
-    if (!isoDateOfBirth) {
-      setError('Date de naissance invalide. Format attendu : JJ/MM/AAAA.')
+    const birthDate = parseOwnBirthDate(dateOfBirth)
+    if ('error' in birthDate) {
+      setError(birthDate.error)
       return
     }
 
@@ -47,7 +49,7 @@ export function CompleteProfileForm({ profile }: { profile: Profile }) {
         // src/lib/utils.ts.
         first_name: properCase(firstName.trim()),
         last_name: properCase(lastName.trim()),
-        date_of_birth: isoDateOfBirth,
+        date_of_birth: birthDate.iso,
         family_group: familyGroup,
         // role is deliberately absent: the database derives it from
         // family_group. Sending it here would demote an admin who completes
@@ -106,23 +108,7 @@ export function CompleteProfileForm({ profile }: { profile: Profile }) {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="dateOfBirth">Date de naissance</Label>
-                {/* Champ texte libre plutôt qu'un calendrier (27/10/2026,
-                    demande d'Aurélie) -- converti en ISO à la soumission
-                    (voir parseFrenchDate, handleSubmit plus haut). */}
-                <Input
-                  id="dateOfBirth"
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="JJ/MM/AAAA"
-                  autoComplete="bday"
-                  maxLength={10}
-                  value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(formatDateInputValue(e.target.value, dateOfBirth))}
-                  required
-                />
-              </div>
+              <BirthDateField value={dateOfBirth} onChange={setDateOfBirth} />
 
               <div className="space-y-2">
                 <Label>Groupe</Label>

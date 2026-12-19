@@ -7,7 +7,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { actionPillClass, properCase } from '@/lib/utils'
+import { BirthDateField } from '@/components/profil/BirthDateField'
+import { parseOwnBirthDate } from '@/lib/birth-date'
+import { actionPillClass, formatFrenchDateInput, properCase } from '@/lib/utils'
 import { UNKNOWN_DATE_OF_BIRTH } from '@/lib/profile'
 import type { FamilyGroup, Profile } from '@/types'
 
@@ -49,7 +51,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   const [firstName, setFirstName] = useState(profile.first_name ?? '')
   const [lastName, setLastName] = useState(profile.last_name ?? '')
   const [dateOfBirth, setDateOfBirth] = useState(
-    profile.date_of_birth === UNKNOWN_DATE_OF_BIRTH ? '' : profile.date_of_birth
+    profile.date_of_birth === UNKNOWN_DATE_OF_BIRTH ? '' : formatFrenchDateInput(profile.date_of_birth)
   )
   const [familyGroup, setFamilyGroup] = useState<FamilyGroup>(profile.family_group)
   const [phone, setPhone] = useState(profile.phone ?? '')
@@ -63,6 +65,13 @@ export function ProfileForm({ profile }: { profile: Profile }) {
     e.preventDefault()
     setError(null)
     setSaved(false)
+
+    const birthDate = parseOwnBirthDate(dateOfBirth)
+    if ('error' in birthDate) {
+      setError(birthDate.error)
+      return
+    }
+
     setLoading(true)
 
     const { error } = await supabase
@@ -73,7 +82,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         // src/lib/utils.ts.
         first_name: properCase(firstName.trim()),
         last_name: properCase(lastName.trim()),
-        date_of_birth: dateOfBirth,
+        date_of_birth: birthDate.iso,
         family_group: familyGroup,
         phone: phone.trim() === '' ? null : phone.trim(),
         // role est volontairement absent, comme dans CompleteProfileForm :
@@ -123,17 +132,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="dateOfBirth">Date de naissance</Label>
-              <Input
-                id="dateOfBirth"
-                type="date"
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
-                max={new Date().toISOString().slice(0, 10)}
-                required
-              />
-            </div>
+            <BirthDateField value={dateOfBirth} onChange={setDateOfBirth} />
 
             <div className="space-y-2">
               <Label>Groupe</Label>
