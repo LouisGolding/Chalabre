@@ -53,6 +53,19 @@ export function constructWebhookEvent(
   return null
 }
 
+// L'identifiant ne dit pas quel compte a créé la session : on essaie les deux.
+export async function isCheckoutPaid(sessionId: string): Promise<boolean> {
+  for (const client of [lalande, canat]) {
+    if (!client) continue
+    try {
+      return (await client.checkout.sessions.retrieve(sessionId)).payment_status === 'paid'
+    } catch (error) {
+      console.error(`[stripe/session] ${error instanceof Error ? error.message : error}`)
+    }
+  }
+  return false
+}
+
 // Commission Stripe (~1,5 % prélevés par Stripe sur chaque paiement par
 // carte, demandé par Aurélie le 26/10/2026) : "lorsque quelqu'un verse
 // 10€, le compte ne perçoit que 9,85€". Pour que le compte bancaire

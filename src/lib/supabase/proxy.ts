@@ -1,5 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
+import { fetchWithTimeout } from '@/lib/supabase/fetch-with-timeout'
 
 // Reachable without a session.
 const PUBLIC_PATHS = ['/']
@@ -25,6 +27,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: { fetch: fetchWithTimeout },
       cookies: {
         getAll() {
           return request.cookies.getAll()
@@ -40,7 +43,11 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user }, error } = await supabase.auth.getUser()
+
+  // Supabase injoignable ne veut pas dire déconnecté : la page affiche
+  // l'erreur (app/error.tsx) au lieu de renvoyer vers la connexion.
+  if (isAuthRetryableFetchError(error)) return supabaseResponse
 
   // getUser() may have rotated the tokens; those refreshed cookies live on
   // supabaseResponse, so any redirect we return has to carry them over or the

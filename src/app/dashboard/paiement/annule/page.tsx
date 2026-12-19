@@ -1,26 +1,26 @@
 import Link from 'next/link'
-import { XCircle } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { PaymentResult, paymentActionClass } from '@/components/payment/PaymentResult'
+import { CSBalancePayButton } from '@/components/payment/CSBalancePayButton'
 
-export default function PaiementAnnulePage() {
+export default async function PaiementAnnulePage({ searchParams }: { searchParams: Promise<{ cs?: string }> }) {
+  const { cs } = await searchParams
+  const csIds = cs ? cs.split(',') : []
+
   return (
-    <div className="max-w-md mx-auto mt-16">
-      <Card className="text-center">
-        <CardHeader>
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
-            <XCircle className="h-7 w-7 text-red-500" />
-          </div>
-          <CardTitle>Paiement annulé</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-stone-500 text-sm">
-            Votre paiement n&apos;a pas été effectué. Vous pouvez réessayer depuis votre tableau de bord.
-          </p>
-          <Link href="/dashboard" className="inline-flex items-center justify-center w-full rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:bg-primary/90 transition-colors">
-            Retour à l&apos;accueil
-          </Link>
-        </CardContent>
-      </Card>
-    </div>
+    <PaymentResult
+      ok={false}
+      title="Le paiement n’est pas passé"
+      text="Vous avez quitté la page de paiement avant la fin. Votre contribution n’est pas payée."
+    >
+      {csIds.length > 0 ? (
+        <CSBalancePayButton ids={csIds} className={paymentActionClass}>
+          Réessayer le paiement
+        </CSBalancePayButton>
+      ) : (
+        <Link href="/dashboard/mes-paiements" className={paymentActionClass}>
+          Réessayer le paiement
+        </Link>
+      )}
+    </PaymentResult>
   )
 }

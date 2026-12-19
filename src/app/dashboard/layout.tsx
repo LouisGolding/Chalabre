@@ -5,6 +5,8 @@ import { TileNav } from '@/components/layout/TileNav'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { isProfileIncomplete } from '@/lib/profile'
 import { canAccessMembresTab } from '@/lib/members-access'
+import { getFailedPayments } from '@/lib/failed-payments'
+import { PaymentFailedBanner } from '@/components/payment/PaymentFailedBanner'
 
 export default async function DashboardLayout({
   children,
@@ -16,7 +18,7 @@ export default async function DashboardLayout({
   // ce layout appelle la meme fonction sans declencher de second
   // aller-retour vers Supabase -- fait partie du correctif de latence
   // demande par Aurelie ('3 secondes' pour ouvrir un onglet).
-  const { user, profile } = await getCurrentUserAndProfile()
+  const { supabase, user, profile } = await getCurrentUserAndProfile()
 
   if (!user) redirect('/auth/login')
 
@@ -88,6 +90,8 @@ export default async function DashboardLayout({
   // here with placeholder data that feeds the booking rate. Collect it first.
   if (isProfileIncomplete(profile)) redirect('/auth/completer-profil')
 
+  const failedPayments = await getFailedPayments(supabase, user.id)
+
   return (
     <div className="min-h-screen">
       <TopBanner profile={profile} canSeeGestion={canAccessMembresTab(profile)} />
@@ -115,6 +119,7 @@ export default async function DashboardLayout({
           padding p-6 (24px) ci-dessous, désormais seul responsable de cet
           espace, quelle que soit la taille de la fenêtre. */}
       <main className="w-full p-6 pt-20 pb-[250px] md:pt-20 md:pb-[302px]">
+        <PaymentFailedBanner {...failedPayments} />
         {children}
       </main>
       {/* Grille de navigation ("onglets") — commune à toutes les pages du

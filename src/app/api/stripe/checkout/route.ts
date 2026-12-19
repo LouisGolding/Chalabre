@@ -328,7 +328,7 @@ async function handleCheckout(request: Request) {
       user_id: primaryUserId,
     },
     success_url: `${origin}/dashboard/paiement/succes?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/dashboard/paiement/annule`,
+    cancel_url: `${origin}/dashboard/paiement/annule?cs=${paidIds.join(',')}`,
     customer_email: user.email,
     payment_intent_data: {
       statement_descriptor_suffix: statementDescriptorSuffix,
