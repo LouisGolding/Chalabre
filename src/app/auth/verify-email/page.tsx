@@ -18,7 +18,7 @@ export default function VerifyEmailPage() {
             </div>
             <CardTitle>Vérifiez votre email</CardTitle>
             <CardDescription>
-              Un lien de confirmation vous a été envoyé. Cliquez dessus pour activer votre compte et accéder à La Bâtisse.
+              Un lien de confirmation vous a été envoyé. Cliquez dessus pour activer votre compte. Un administrateur de La Bâtisse validera ensuite votre inscription.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-center">

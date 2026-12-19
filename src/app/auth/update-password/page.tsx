@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { authErrorMessage } from '@/lib/auth/error-message'
 import { createClient } from '@/lib/supabase/client'
 import { BatisseMark } from '@/components/layout/BatisseMark'
 import { Eye, EyeOff } from 'lucide-react'
 
 // Étape 2 du mot de passe oublié : on arrive ici depuis le lien de récupération,
-// après que /auth/callback a ouvert une session temporaire. La personne choisit
+// après que /auth/confirm a ouvert une session temporaire. La personne choisit
 // un nouveau mot de passe (updateUser). Sans session valide (lien expiré, page
 // ouverte directement), on ne montre pas le formulaire.
 type Status = 'checking' | 'ready' | 'no-session'
@@ -27,7 +28,7 @@ export default function UpdatePasswordPage() {
   useEffect(() => {
     let active = true
 
-    // La session de récupération est posée par /auth/callback (cookies) juste
+    // La session de récupération est posée par /auth/confirm (cookies) juste
     // avant cette page ; getSession la retrouve. On écoute aussi
     // PASSWORD_RECOVERY au cas où le lien arriverait par le flux à fragment.
     supabase.auth.getSession().then(({ data }) => {
@@ -63,7 +64,7 @@ export default function UpdatePasswordPage() {
     setLoading(true)
     const { error } = await supabase.auth.updateUser({ password })
     if (error) {
-      setError(error.message)
+      setError(authErrorMessage(error))
       setLoading(false)
       return
     }

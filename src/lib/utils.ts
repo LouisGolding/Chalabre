@@ -44,21 +44,14 @@ export const actionPillClass =
   'pill-canson-hover inline-flex w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-none border border-foreground px-3 py-0.5 text-[10px] font-medium uppercase tracking-[0.08em] text-foreground transition-colors disabled:pointer-events-none disabled:opacity-50'
 
 // Season logic: Summer = April 1 - October 30, Winter = October 31 - March 31
-export function getSeason(date: Date): 'summer' | 'winter' {
-  const month = date.getMonth() + 1 // 1-12
-  const day = date.getDate()
-
-  // Winter: Oct 31 - Mar 31
-  if (month < 4) return 'winter'
-  if (month === 4 && day === 1) return 'summer' // April 1 starts summer
-  if (month > 10) return 'winter'
-  if (month === 10 && day >= 31) return 'winter'
-  return 'summer'
+export function getSeason(dateISO: string): 'summer' | 'winter' {
+  const monthDay = dateISO.slice(5, 10)
+  return monthDay >= '04-01' && monthDay <= '10-30' ? 'summer' : 'winter'
 }
 
 // CS rate calculation
-export function calculateCSRate(date: Date, age: number, withParents: boolean): number {
-  const season = getSeason(date)
+export function calculateCSRate(dateISO: string, age: number, withParents: boolean): number {
+  const season = getSeason(dateISO)
 
   if (season === 'summer') {
     if (age >= 16) return 10
@@ -71,17 +64,34 @@ export function calculateCSRate(date: Date, age: number, withParents: boolean): 
   }
 }
 
+const DAY_MS = 86_400_000
+const MAX_STAY_NIGHTS = 366
+
+// Attribut `max` des champs date : sans lui, Chrome accepte une année à 6 chiffres.
+export const MAX_DATE_INPUT = '2099-12-31'
+
+// Nombre de nuits entre deux dates ISO, 0 si le séjour est invalide ou
+// dépasse un an. Une année en cours de frappe passe par 0002, 0020... : sans
+// ce plafond, le calcul nuit par nuit bloquait la page plusieurs secondes.
+export function stayNights(checkIn: string, checkOut: string): number {
+  const nights = Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / DAY_MS)
+  return nights > 0 && nights <= MAX_STAY_NIGHTS ? nights : 0
+}
+
+// Calcul en UTC : en heure locale, un séjour à cheval sur le passage à
+// l'heure d'été comptait une nuit de trop.
 export function calculateTotalCS(
-  checkIn: Date,
-  checkOut: Date,
+  checkIn: string,
+  checkOut: string,
   age: number,
   withParents: boolean
 ): number {
+  const start = Date.parse(checkIn)
+  const nights = stayNights(checkIn, checkOut)
   let total = 0
-  const current = new Date(checkIn)
-  while (current < checkOut) {
-    total += calculateCSRate(current, age, withParents)
-    current.setDate(current.getDate() + 1)
+  for (let night = 0; night < nights; night++) {
+    const nightISO = new Date(start + night * DAY_MS).toISOString().slice(0, 10)
+    total += calculateCSRate(nightISO, age, withParents)
   }
   return total
 }

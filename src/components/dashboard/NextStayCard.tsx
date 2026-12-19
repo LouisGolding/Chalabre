@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { differenceInYears, parseISO } from 'date-fns'
 import {
   actionPillClass,
   calculateCSRate,
   calculateTotalCS,
+  MAX_DATE_INPUT,
+  stayNights,
   cn,
   firstNameOnly,
   formatCurrency,
@@ -86,6 +88,7 @@ export interface SavedStayInfo {
   check_out: string
   guest_name: string | null
   house_side: HouseSide | null
+  notes: string | null
   age_bracket: 'child' | 'adult'
   colorHue: number | null
   colorFamily: FamilyGroup | null
@@ -385,6 +388,11 @@ export function StayBanner({
   )
 }
 
+// Identité d'un séjour côté formulaire : un changement remonte StayEntry.
+function staySignature(b: BookingData): string {
+  return [b.id, b.check_in, b.check_out, b.guest_name ?? '', b.house_side ?? '', b.age_bracket ?? ''].join('|')
+}
+
 export function NextStayCard({
   profile,
   booking,
@@ -442,7 +450,7 @@ export function NextStayCard({
   const [addSlotResetKey, setAddSlotResetKey] = useState(0)
 
   // Resynchronisation depuis un glisser fait directement sur une bande
-  // colorée du planning (voir PlanningPageClient.handleDatesPersistedFromCalendar) :
+  // colorée du planning (voir PlanningPageClient.handlePersistedFromCalendar) :
   // les champs de StayEntry (checkIn/checkOut...) ne sont initialisés qu'une
   // fois, au montage, depuis `booking`/`guestBookings` -- un simple
   // changement de ces props ne suffit donc pas à les mettre à jour, il faut
@@ -452,24 +460,28 @@ export function NextStayCard({
   // chaque re-rendu. Demandé par Nicolas le 02/10/2026 : "si je réduis la
   // bande d'Otto ... son widget doit automatiquement changer, sa contribution
   // séjour aussi".
-  const primarySignatureRef = useRef(`${booking?.id ?? ''}|${booking?.check_in ?? ''}|${booking?.check_out ?? ''}`)
+  const primarySignature = booking ? staySignature(booking) : ''
+  const primarySignatureRef = useRef(primarySignature)
   useEffect(() => {
-    const sig = `${booking?.id ?? ''}|${booking?.check_in ?? ''}|${booking?.check_out ?? ''}`
-    if (sig === primarySignatureRef.current) return
-    primarySignatureRef.current = sig
+    if (primarySignature === primarySignatureRef.current) return
+    primarySignatureRef.current = primarySignature
     setPrimaryBooking(booking)
     setPrimaryResetKey((k) => k + 1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [booking?.id, booking?.check_in, booking?.check_out])
+  }, [primarySignature])
 
-  const guestSignaturesRef = useRef(new Map(guestBookings.map((b) => [b.id, `${b.check_in}|${b.check_out}`])))
+  const guestSignaturesRef = useRef(new Map(guestBookings.map((b) => [b.id, staySignature(b)])))
   useEffect(() => {
     setGuestEntries((prev) => {
       let changed = false
-      const next = prev.map((entry) => {
+      const next = prev.flatMap((entry) => {
         const incoming = guestBookings.find((b) => b.id === entry.localId)
-        if (!incoming) return entry
-        const sig = `${incoming.check_in}|${incoming.check_out}`
+        if (!incoming) {
+          // Supprimé depuis le planning.
+          changed = true
+          return []
+        }
+        const sig = staySignature(incoming)
         if (guestSignaturesRef.current.get(entry.localId) === sig) return entry
         guestSignaturesRef.current.set(entry.localId, sig)
         changed = true
@@ -707,7 +719,11 @@ export function NextStayCard({
       })}
 
       {guestEntries.map((entry) => {
-        const bucket = findGuestBucket(csBalance, entry.booking?.guest_name ?? null)
+        // Un séjour ajouté à son propre nom est compté dans "own", pas dans un
+        // bucket d'accompagnant.
+        const bucketItems =
+          findGuestBucket(csBalance, entry.booking?.guest_name ?? null)?.items ??
+          csBalance.own.items.filter((i) => i.bookingId === entry.booking?.id)
         const guestFirstName = entry.booking?.guest_name ? firstNameOnly(entry.booking.guest_name) : ''
         // Couleur de cet accompagnant : son index de palette connu (charge
         // au montage, ou renvoye par l'API a l'enregistrement — voir
@@ -731,8 +747,8 @@ export function NextStayCard({
             titleWhenEmpty="Ajouter un séjour"
             titleWhenUpcoming={`Prochain séjour ${guestFirstName}`}
             titleWhenOngoing={`Séjour ${guestFirstName} en cours`}
-            pending={bucket?.pending ?? 0}
-            ids={bucket?.items.map((i) => i.id) ?? []}
+            pending={bucketItems.reduce((sum, i) => sum + i.amount, 0)}
+            ids={bucketItems.map((i) => i.id)}
             bgColor={guestColor}
             onRemoved={() => setGuestEntries((prev) => prev.filter((e) => e.localId !== entry.localId))}
             onSaved={(saved) => {
@@ -941,16 +957,8 @@ function StayEntry({
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const nights = useMemo(() => {
-    if (!checkIn || !checkOut) return 0
-    const diff = Math.ceil((new Date(checkOut).getTime() - new Date(checkIn).getTime()) / (1000 * 60 * 60 * 24))
-    return diff > 0 ? diff : 0
-  }, [checkIn, checkOut])
-
-  const amount = useMemo(() => {
-    if (nights <= 0) return 0
-    return calculateTotalCS(new Date(checkIn), new Date(checkOut), ageBracket === 'child' ? 10 : 20, true)
-  }, [checkIn, checkOut, nights, ageBracket])
+  const nights = stayNights(checkIn, checkOut)
+  const amount = calculateTotalCS(checkIn, checkOut, ageBracket === 'child' ? 10 : 20, true)
 
   // Tarif par nuit affiche a cote du total (30/10/2026, demande d'Aurelie :
   // "10e/nuit" ou "15e/nuit" a cote de la ligne "Contribution sejour") -- pris
@@ -958,10 +966,7 @@ function StayEntry({
   // changement de saison (31 octobre) ont un total exact malgre tout
   // (calculateTotalCS additionne nuit par nuit), seul ce tarif affiche
   // suppose une seule saison sur tout le sejour.
-  const nightlyRate = useMemo(() => {
-    if (nights <= 0 || !checkIn) return 0
-    return calculateCSRate(new Date(checkIn), ageBracket === 'child' ? 10 : 20, true)
-  }, [checkIn, nights, ageBracket])
+  const nightlyRate = nights > 0 ? calculateCSRate(checkIn, ageBracket === 'child' ? 10 : 20, true) : 0
 
   const hasSavedBooking = bookingId !== null
 
@@ -1007,7 +1012,17 @@ function StayEntry({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasSavedBooking, dirty, bookingId])
 
-  const canSubmit = !!checkIn && !!checkOut && nights > 0 && !!houseSide && (!showNameField || guestName.trim())
+  const canSubmit = nights > 0 && !!houseSide && (!showNameField || guestName.trim())
+
+  // "Valider" reste grisé tant qu'un champ manque : dire lequel, une fois les
+  // deux dates saisies.
+  const missingHint = (() => {
+    if (!checkIn || !checkOut) return null
+    if (nights === 0) return 'Vérifie les dates : le départ doit être après l’arrivée, pour un an au plus.'
+    if (showNameField && !guestName.trim()) return 'Indique le prénom et le nom pour pouvoir valider.'
+    if (!houseSide) return 'Choisis Canat, Lalande ou Petite maison pour pouvoir valider.'
+    return null
+  })()
 
   const title = !booking
     ? titleWhenEmpty
@@ -1061,7 +1076,6 @@ function StayEntry({
         body: JSON.stringify({
           checkIn,
           checkOut,
-          amount,
           bookingId,
           guestName: showNameField ? guestName.trim() : (fixedGuestName ?? undefined),
           houseSide,
@@ -1080,8 +1094,11 @@ function StayEntry({
         id: data.bookingId,
         check_in: checkIn,
         check_out: checkOut,
-        guest_name: showNameField ? guestName.trim() || null : (fixedGuestName ?? null),
+        // Nom réellement enregistré : l'API le rapproche d'un compte ou d'un
+        // accompagnant connu, et le solde CS est indexé sur ce nom.
+        guest_name: data.guestName,
         house_side: houseSide,
+        notes: notes.trim() || null,
         age_bracket: ageBracket,
         colorHue: typeof data.colorHue === 'number' ? data.colorHue : null,
         colorFamily: data.colorFamily ?? null,
@@ -1223,6 +1240,7 @@ function StayEntry({
               <input
                 type="date"
                 value={checkIn}
+                max={MAX_DATE_INPUT}
                 onChange={(e) => setCheckIn(e.target.value)}
                 className={cn(
                   'border-0 border-b border-foreground/30 bg-transparent px-1 py-0.5 text-xs font-extrabold uppercase tracking-[0.08em] outline-none focus:border-foreground md:text-sm',
@@ -1236,6 +1254,7 @@ function StayEntry({
                 type="date"
                 value={checkOut}
                 min={checkIn || undefined}
+                max={MAX_DATE_INPUT}
                 onChange={(e) => setCheckOut(e.target.value)}
                 className={cn(
                   'border-0 border-b border-foreground/30 bg-transparent px-1 py-0.5 text-xs font-extrabold uppercase tracking-[0.08em] outline-none focus:border-foreground md:text-sm',
@@ -1347,6 +1366,9 @@ function StayEntry({
         </div>
       )}
 
+      {missingHint && (
+        <p className={cn('text-sm', darkBg ? 'text-white' : 'text-foreground')}>{missingHint}</p>
+      )}
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       {/* "Supprimer ce sejour" / "Modifier"-"Valider" : pastilles
