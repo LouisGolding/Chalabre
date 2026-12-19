@@ -1,10 +1,13 @@
 'use client'
 
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
+import { authErrorMessage } from '@/lib/auth/error-message'
+import { usePageRestored } from '@/lib/use-page-restored'
 import { createClient } from '@/lib/supabase/client'
+import { createEmailLinkClient } from '@/lib/supabase/email-link-client'
 import { coloredTextureStyle } from '@/lib/colors'
 import { isThemeVampireActif } from '@/lib/theme-vampire'
 import { cn } from '@/lib/utils'
@@ -15,7 +18,7 @@ import { Eye, EyeOff } from 'lucide-react'
 const callbackErrors: Record<string, string> = {
   oauth: 'La connexion Google a échoué. Veuillez réessayer.',
   exchange: 'Session impossible à ouvrir. Veuillez vous reconnecter.',
-  otp: 'Ce lien a expiré ou a déjà été utilisé.',
+  otp: 'Ce lien a expiré ou a déjà été utilisé. Essaie de te connecter.',
   invalid: 'Lien de connexion invalide.',
 }
 
@@ -70,7 +73,10 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
+  const [unconfirmed, setUnconfirmed] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  usePageRestored(setLoading)
+  usePageRestored(setGoogleLoading)
   const supabase = createClient()
 
   // Theme temporaire "soiree vampire" (voir src/lib/theme-vampire.ts) :
@@ -101,7 +107,7 @@ export default function LoginPage() {
   })
 
   useEffect(() => {
-    // Dimensions reelles du fichier /images/login-bg-vampire-test.png.
+    // Dimensions reelles du fichier /images/login-bg-vampire-test.jpg.
     const IMG_W = 1024
     const IMG_H = 1536
     // Haut de l'escalier (bas de la porte vitree / premiere marche),
@@ -164,21 +170,35 @@ export default function LoginPage() {
     e.preventDefault()
     setLoading(true)
     setError(null)
+    setNotice(null)
+    setUnconfirmed(false)
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
-      if (error.message === 'Invalid login credentials') {
-        setError('Email ou mot de passe incorrect.')
-      } else if (error.message === 'Email not confirmed') {
-        setError('Adresse e-mail non confirmée — vérifie ta boîte mail (et les spams).')
-      } else {
-        setError(error.message)
-      }
+      setError(authErrorMessage(error))
+      setUnconfirmed(error.code === 'email_not_confirmed')
       setLoading(false)
     } else {
-      router.push('/dashboard')
-      // Server components cached the signed-out session; drop that cache.
-      router.refresh()
+      // Vraie navigation : le navigateur affiche sa progression, et aucun
+      // cache de la session déconnectée ne survit.
+      window.location.assign('/dashboard')
     }
+  }
+
+  const handleResend = async () => {
+    setLoading(true)
+    setError(null)
+    const { error } = await createEmailLinkClient().auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
+    })
+    setLoading(false)
+    if (error) {
+      setError(authErrorMessage(error))
+      return
+    }
+    setUnconfirmed(false)
+    setNotice('Un nouveau lien vient de partir. Pense à regarder dans les spams.')
   }
 
   return (
@@ -215,7 +235,7 @@ export default function LoginPage() {
         <div
           className="absolute inset-0"
           style={{
-            backgroundImage: vampireActif ? "url('/images/login-bg-vampire-test.png')" : "url('/images/login-bg-mobile.jpg')",
+            backgroundImage: vampireActif ? "url('/images/login-bg-vampire-test.jpg')" : "url('/images/login-bg-mobile.jpg')",
             ...(vampireActif ? vampireBgStyle : { backgroundSize: 'auto 110%', backgroundPosition: '51.6% calc(87% - 11px)' }),
           }}
         />
@@ -329,6 +349,17 @@ export default function LoginPage() {
         </button>
 
         {error && <p className="mx-9 mt-3 text-sm text-red-600 md:mx-auto md:max-w-sm">{error}</p>}
+        {notice && <p role="status" className="mx-9 mt-3 text-sm text-white md:mx-auto md:max-w-sm">{notice}</p>}
+        {unconfirmed && (
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={loading}
+            className="mx-9 mt-2 block text-sm font-semibold text-white underline disabled:opacity-50 md:mx-auto md:w-[370px] md:text-left"
+          >
+            Renvoyer l’e-mail de confirmation
+          </button>
+        )}
 
         {/* Séparateur "ou" + bouton Google, même largeur que la carte/
             pastille au-dessus (mx-9 ... md:w-[370px]). */}

@@ -2,13 +2,13 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/client'
+import { authErrorMessage } from '@/lib/auth/error-message'
+import { createEmailLinkClient } from '@/lib/supabase/email-link-client'
 import { BatisseMark } from '@/components/layout/BatisseMark'
 
 // Étape 1 du mot de passe oublié : la personne saisit son email, Supabase lui
-// envoie un lien de récupération. Ce lien revient sur /auth/callback (flux PKCE,
-// ?code=), qui ouvre une session temporaire de récupération puis redirige vers
-// /auth/update-password (via ?next=) où elle choisit un nouveau mot de passe.
+// envoie un lien de récupération. Ce lien revient sur /auth/confirm, qui ouvre
+// une session temporaire puis redirige vers /auth/update-password (?next=) où elle choisit un nouveau mot de passe.
 //
 // On affiche toujours le même message de succès, que l'adresse existe ou non :
 // inutile de révéler quels emails ont un compte.
@@ -17,21 +17,20 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const supabase = createClient()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/auth/callback?next=/auth/update-password`,
+    const { error } = await createEmailLinkClient().auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/auth/confirm?next=/auth/update-password`,
     })
 
-    // On ne divulgue pas si l'adresse a un compte : succès affiché dans tous les
-    // cas sauf erreur technique (réseau, service indisponible).
-    if (error && error.status && error.status >= 500) {
-      setError('Service momentanément indisponible. Réessaie dans un instant.')
+    // Supabase ne signale pas une adresse inconnue : une erreur ici est donc
+    // technique (réseau, service indisponible, trop de demandes).
+    if (error) {
+      setError(authErrorMessage(error))
       setLoading(false)
       return
     }

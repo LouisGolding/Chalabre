@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { calculateTotalCS, stayNights } from '@/lib/utils'
 import { fallbackIndexForName, nearbyIndex, nuclearFamilyFor } from '@/lib/colors'
 import type { FamilyGroup } from '@/types'
 import { findClosestNameMatch } from '@/lib/fuzzy-name'
@@ -180,9 +182,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
   }
 
-  const { checkIn, checkOut, amount, bookingId, guestName, houseSide, notes, ageBracket } = await request.json()
+  const { checkIn, checkOut, bookingId, guestName, houseSide, notes, ageBracket } = await request.json()
 
-  if (!checkIn || !checkOut || typeof amount !== 'number' || amount < 0) {
+  const isDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  if (!isDate(checkIn) || !isDate(checkOut)) {
     return NextResponse.json({ error: 'Paramètres invalides' }, { status: 400 })
   }
 
@@ -193,9 +196,9 @@ export async function POST(request: Request) {
     )
   }
 
-  if (new Date(checkOut) <= new Date(checkIn)) {
+  if (stayNights(checkIn, checkOut) === 0) {
     return NextResponse.json(
-      { error: 'La date de départ doit être après la date d’arrivée' },
+      { error: 'La date de départ doit être après la date d’arrivée, pour un an au plus' },
       { status: 400 }
     )
   }
@@ -239,6 +242,7 @@ export async function POST(request: Request) {
   }
 
   let targetBookingId: string
+  let ownerId = user.id
 
   if (bookingId) {
     // Un séjour est modifiable par son titulaire, ou par un admin pour le
@@ -288,6 +292,7 @@ export async function POST(request: Request) {
     }
 
     targetBookingId = bookingId
+    ownerId = existing.user_id
   } else {
     const { data: created, error: insertError } = await supabase
       .from('bookings')
@@ -310,7 +315,14 @@ export async function POST(request: Request) {
     targetBookingId = created.id
   }
 
-  const { data: payments, error: paymentsError } = await supabase
+  // Le montant est calculé ici, jamais reçu du navigateur. Les écritures
+  // passent par la clé de service, une fois le droit sur le séjour vérifié
+  // plus haut : la RLS ignore sans erreur la suppression d'un paiement par un
+  // membre, qui laissait une somme déjà annulée en attente.
+  const amount = calculateTotalCS(checkIn, checkOut, normalizedAgeBracket === 'child' ? 10 : 20, true)
+  const admin = createAdminClient()
+
+  const { data: payments, error: paymentsError } = await admin
     .from('cs_payments')
     .select('*')
     .eq('booking_id', targetBookingId)
@@ -323,16 +335,16 @@ export async function POST(request: Request) {
     .filter((p) => p.status === 'paid')
     .reduce((sum, p) => sum + Number(p.amount), 0)
 
-  const pendingRow = (payments ?? []).find((p) => p.status === 'pending') ?? null
+  const pendingRow = (payments ?? []).find((p) => p.status !== 'paid') ?? null
   const due = Math.round((amount - paidAmount) * 100) / 100
 
   let pendingPayment = pendingRow
 
   if (due > 0) {
     if (pendingRow) {
-      const { data: updated, error: updateError } = await supabase
+      const { data: updated, error: updateError } = await admin
         .from('cs_payments')
-        .update({ amount: due })
+        .update({ amount: due, status: 'pending', failure_reason: null })
         .eq('id', pendingRow.id)
         .select()
         .single()
@@ -341,9 +353,9 @@ export async function POST(request: Request) {
       }
       pendingPayment = updated
     } else {
-      const { data: created, error: insertError } = await supabase
+      const { data: created, error: insertError } = await admin
         .from('cs_payments')
-        .insert({ booking_id: targetBookingId, user_id: user.id, amount: due, status: 'pending' })
+        .insert({ booking_id: targetBookingId, user_id: ownerId, amount: due, status: 'pending' })
         .select()
         .single()
       if (insertError) {
@@ -353,7 +365,10 @@ export async function POST(request: Request) {
     }
   } else if (pendingRow) {
     // Rien (ou plus rien) à régler : on retire le paiement en attente devenu obsolète.
-    await supabase.from('cs_payments').delete().eq('id', pendingRow.id)
+    const { error: deleteError } = await admin.from('cs_payments').delete().eq('id', pendingRow.id)
+    if (deleteError) {
+      return NextResponse.json({ error: deleteError.message }, { status: 500 })
+    }
     pendingPayment = null
   }
 
@@ -361,6 +376,7 @@ export async function POST(request: Request) {
     bookingId: targetBookingId,
     paidAmount,
     pendingPayment,
+    guestName: resolvedGuestName,
     colorHue,
     colorFamily,
   })

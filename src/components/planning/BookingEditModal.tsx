@@ -1,8 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { differenceInCalendarDays } from 'date-fns'
-import { calculateTotalCS, formatCurrency } from '@/lib/utils'
+import { useState } from 'react'
+import { calculateTotalCS, formatCurrency, MAX_DATE_INPUT, stayNights } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { X } from 'lucide-react'
 import type { HouseSide } from '@/types'
@@ -48,16 +47,8 @@ export function BookingEditModal({ booking, editable, saving, error, onClose, on
   const [houseSide, setHouseSide] = useState<HouseSide>(booking.house_side ?? 'lalande')
   const [ageBracket, setAgeBracket] = useState<'child' | 'adult'>(booking.ageRateHint === 10 ? 'child' : 'adult')
 
-  const nights = useMemo(() => {
-    if (!checkIn || !checkOut) return 0
-    const diff = differenceInCalendarDays(new Date(checkOut), new Date(checkIn))
-    return diff > 0 ? diff : 0
-  }, [checkIn, checkOut])
-
-  const amount = useMemo(() => {
-    if (nights <= 0) return 0
-    return calculateTotalCS(new Date(checkIn), new Date(checkOut), ageBracket === 'child' ? 10 : 20, true)
-  }, [checkIn, checkOut, nights, ageBracket])
+  const nights = stayNights(checkIn, checkOut)
+  const amount = calculateTotalCS(checkIn, checkOut, ageBracket === 'child' ? 10 : 20, true)
 
   const canSubmit = editable && !!checkIn && !!checkOut && nights > 0
 
@@ -97,6 +88,7 @@ export function BookingEditModal({ booking, editable, saving, error, onClose, on
             <input
               type="date"
               value={checkIn}
+              max={MAX_DATE_INPUT}
               disabled={!editable}
               onChange={(e) => setCheckIn(e.target.value)}
               className="border-0 border-b border-foreground/30 bg-transparent px-1 py-0.5 text-foreground outline-none focus:border-foreground disabled:opacity-60"
@@ -108,6 +100,7 @@ export function BookingEditModal({ booking, editable, saving, error, onClose, on
               type="date"
               value={checkOut}
               min={checkIn || undefined}
+              max={MAX_DATE_INPUT}
               disabled={!editable}
               onChange={(e) => setCheckOut(e.target.value)}
               className="border-0 border-b border-foreground/30 bg-transparent px-1 py-0.5 text-foreground outline-none focus:border-foreground disabled:opacity-60"

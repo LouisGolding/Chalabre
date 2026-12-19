@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { usePageRestored } from '@/lib/use-page-restored'
 import { cn } from '@/lib/utils'
 
 interface CSBalancePayButtonProps {
@@ -21,6 +22,7 @@ interface CSBalancePayButtonProps {
 // à la fois.
 export function CSBalancePayButton({ ids, children, className }: CSBalancePayButtonProps) {
   const [loading, setLoading] = useState(false)
+  usePageRestored(setLoading)
 
   const handlePay = async () => {
     if (loading || ids.length === 0) return

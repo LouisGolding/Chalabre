@@ -29,6 +29,11 @@ export async function POST(request: Request) {
   const check = (label: string) => ({ error }: { error: { message: string } | null }) => {
     if (error) failures.push(`${label}: ${error.message}`)
   }
+  // Stripe renvoie un événement dont une écriture a échoué : la trace déjà
+  // enregistrée au premier passage (stripe_event_id unique) n'est pas une erreur.
+  const checkEvent = ({ error }: { error: { code?: string; message: string } | null }) => {
+    if (error && error.code !== '23505') failures.push(`payment_events.insert: ${error.message}`)
+  }
 
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object as Stripe.Checkout.Session
@@ -104,7 +109,7 @@ export async function POST(request: Request) {
           stripe_payment_intent_id: paymentIntentId,
           status: 'success',
           raw_payload: event as unknown as Record<string, unknown>,
-        }).then(check('payment_events.insert'))
+        }).then(checkEvent)
       }
     } else if (payment_type === 'tm') {
       // stripe_amount_received doit rester le montant officiel de la
@@ -134,7 +139,7 @@ export async function POST(request: Request) {
         stripe_payment_intent_id: paymentIntentId,
         status: 'success',
         raw_payload: event as unknown as Record<string, unknown>,
-      }).then(check('payment_events.insert'))
+      }).then(checkEvent)
     }
   }
 
@@ -159,15 +164,19 @@ export async function POST(request: Request) {
         }
       }
 
+      // Une tentative refusée peut arriver après une autre réussie : ne jamais
+      // repasser en impayé ce qui est déjà réglé.
       if (payment_type === 'cs') {
         await supabase.from('cs_payments')
           .update({ status: 'overdue', failure_reason: failureReason })
           .in('id', failedIds)
+          .neq('status', 'paid')
           .then(check('cs_payments.update'))
       } else if (payment_type === 'tm') {
         await supabase.from('tm_payments')
           .update({ status: 'overdue', failure_reason: failureReason })
           .eq('id', payment_id)
+          .neq('status', 'paid')
           .then(check('tm_payments.update'))
       }
 
@@ -181,7 +190,7 @@ export async function POST(request: Request) {
           stripe_payment_intent_id: pi.id,
           status: 'failed',
           raw_payload: event as unknown as Record<string, unknown>,
-        }).then(check('payment_events.insert'))
+        }).then(checkEvent)
       }
     }
   }

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { CreditCard, Loader2 } from 'lucide-react'
+import { usePageRestored } from '@/lib/use-page-restored'
 
 interface PayButtonProps {
   type: 'cs' | 'tm'
@@ -15,6 +16,7 @@ interface PayButtonProps {
 
 export function PayButton({ type, paymentId, amount, label, variant = 'default', className }: PayButtonProps) {
   const [loading, setLoading] = useState(false)
+  usePageRestored(setLoading)
 
   const handlePay = async () => {
     setLoading(true)

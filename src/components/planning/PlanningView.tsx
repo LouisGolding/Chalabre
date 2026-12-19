@@ -28,7 +28,7 @@ import {
 import { fr } from 'date-fns/locale'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { cn, calculateTotalCS, firstNameOnly, properCase } from '@/lib/utils'
+import { cn, firstNameOnly, properCase } from '@/lib/utils'
 import { colorForName, coloredTextureStyle, shouldUseWhiteText } from '@/lib/colors'
 import { BookingEditModal } from '@/components/planning/BookingEditModal'
 import type { HouseSide } from '@/types'
@@ -170,7 +170,8 @@ interface PlanningViewProps {
   // -- demandé par Nicolas le 02/10/2026. N'est pas appelé pour une
   // modification faite depuis la modale (désactivée pour le moment, voir
   // SHOW_BOOKING_EDIT_MODAL_ON_CLICK), uniquement pour le glisser direct.
-  onDatesPersisted?: (bookingId: string, checkIn: string, checkOut: string) => void
+  onBookingPersisted?: (bookingId: string, changes: PersistedBookingChanges) => void
+  onBookingDeleted?: (bookingId: string) => void
   // Clic sur une des bandes colorées DU TITULAIRE lui-même (ownedByViewer),
   // hors accompagnant (guest_name vide) : fait basculer le widget "Prochain
   // séjour" au-dessus sur CE séjour-ci, pour pouvoir l'éditer depuis le
@@ -191,6 +192,13 @@ interface PlanningViewProps {
   // seule personne, sans toucher à canEditBooking (qui reste la règle pour
   // tout le monde d'autre, glisser compris).
   canEditAnyBooking?: boolean
+}
+
+export interface PersistedBookingChanges {
+  check_in: string
+  check_out: string
+  house_side?: HouseSide
+  age_bracket?: 'child' | 'adult'
 }
 
 type ViewMode = 'week' | 'fortnight' | 'month' | 'year'
@@ -331,7 +339,8 @@ export function PlanningView({
   onBookingsChange,
   events,
   currentUserId,
-  onDatesPersisted,
+  onBookingPersisted,
+  onBookingDeleted,
   onSelectOwnBooking,
   canEditAnyBooking = false,
 }: PlanningViewProps) {
@@ -793,7 +802,6 @@ export function PlanningView({
     setSavingBookingId(bookingId)
     setModalError(null)
     const ageRate = inferAgeRate(booking)
-    const amount = calculateTotalCS(newCheckIn, newCheckOut, ageRate, true)
     const checkInStr = format(newCheckIn, 'yyyy-MM-dd')
     const checkOutStr = format(newCheckOut, 'yyyy-MM-dd')
     try {
@@ -803,7 +811,6 @@ export function PlanningView({
         body: JSON.stringify({
           checkIn: checkInStr,
           checkOut: checkOutStr,
-          amount,
           bookingId,
           guestName: booking.guest_name ?? undefined,
           houseSide: booking.house_side,
@@ -815,7 +822,7 @@ export function PlanningView({
       setBookings((prev) =>
         prev.map((b) => (b.id === bookingId ? { ...b, check_in: checkInStr, check_out: checkOutStr } : b))
       )
-      onDatesPersisted?.(bookingId, checkInStr, checkOutStr)
+      onBookingPersisted?.(bookingId, { check_in: checkInStr, check_out: checkOutStr })
       return true
     } catch (err) {
       setModalError(err instanceof Error ? err.message : 'Erreur lors de l’enregistrement')
@@ -836,7 +843,6 @@ export function PlanningView({
     if (!booking) return
     setSavingBookingId(bookingId)
     setModalError(null)
-    const amount = calculateTotalCS(new Date(checkIn), new Date(checkOut), ageBracket === 'child' ? 10 : 20, true)
     try {
       const res = await fetch('/api/bookings/quick', {
         method: 'POST',
@@ -844,7 +850,6 @@ export function PlanningView({
         body: JSON.stringify({
           checkIn,
           checkOut,
-          amount,
           bookingId,
           guestName: booking.guest_name ?? undefined,
           houseSide,
@@ -860,6 +865,7 @@ export function PlanningView({
             : b
         )
       )
+      onBookingPersisted?.(bookingId, { check_in: checkIn, check_out: checkOut, house_side: houseSide, age_bracket: ageBracket })
       setEditingBookingId(null)
     } catch (err) {
       setModalError(err instanceof Error ? err.message : 'Erreur lors de l’enregistrement')
@@ -876,6 +882,7 @@ export function PlanningView({
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Erreur lors de la suppression')
       setBookings((prev) => prev.filter((b) => b.id !== bookingId))
+      onBookingDeleted?.(bookingId)
       setEditingBookingId(null)
     } catch (err) {
       setModalError(err instanceof Error ? err.message : 'Erreur lors de la suppression')

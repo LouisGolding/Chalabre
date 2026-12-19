@@ -4,7 +4,10 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
+import { authErrorMessage } from '@/lib/auth/error-message'
+import { usePageRestored } from '@/lib/use-page-restored'
 import { createClient } from '@/lib/supabase/client'
+import { createEmailLinkClient } from '@/lib/supabase/email-link-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -31,6 +34,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  usePageRestored(setGoogleLoading)
   const router = useRouter()
   const supabase = createClient()
 
@@ -86,11 +90,11 @@ export default function RegisterPage() {
 
     setLoading(true)
 
-    const { data, error } = await supabase.auth.signUp({
+    const { data, error } = await createEmailLinkClient().auth.signUp({
       email: formData.email,
       password: formData.password,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: `${window.location.origin}/auth/confirm`,
         data: {
           first_name: formData.firstName,
           last_name: formData.lastName,
@@ -101,7 +105,7 @@ export default function RegisterPage() {
     })
 
     if (error) {
-      setError(error.message)
+      setError(authErrorMessage(error))
       setLoading(false)
       return
     }
@@ -117,8 +121,8 @@ export default function RegisterPage() {
     // Confirmations disabled in Supabase: signUp already returned a session,
     // so the "vérifiez votre email" page would be a dead end.
     if (data.session) {
-      router.push('/dashboard')
-      router.refresh()
+      await supabase.auth.setSession(data.session)
+      window.location.assign('/dashboard')
       return
     }
 

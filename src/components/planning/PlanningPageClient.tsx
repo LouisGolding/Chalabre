@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { PlanningView, PlanningBooking, PlanningEvent } from '@/components/planning/PlanningView'
+import { PlanningView, PlanningBooking, PlanningEvent, PersistedBookingChanges } from '@/components/planning/PlanningView'
 import { ReserverSejour } from '@/components/planning/ReserverSejour'
 import { SavedStayInfo, FamilyMemberOption, DelegatedStay } from '@/components/dashboard/NextStayCard'
 import { colorForName, colorForPaletteIndex } from '@/lib/colors'
@@ -15,6 +15,7 @@ interface BookingData {
   check_out: string
   guest_name?: string | null
   house_side?: HouseSide | null
+  notes?: string | null
   cs_payments?: CSPayment[]
   // Couleur de cet occupant (voir src/lib/colors.ts -- depuis le
   // 29/09/2026, color_hue est un index de palette, a lire avec
@@ -79,7 +80,7 @@ export function PlanningPageClient({
   // directement sur une bande colorée du planning (PlanningView.tsx,
   // persistDates) doit aussi mettre à jour la bannière correspondante dans
   // ce widget, sans qu'on soit passé par lui. Voir
-  // handleDatesPersistedFromCalendar ci-dessous.
+  // handlePersistedFromCalendar ci-dessous.
   const [myOwnBookingsState, setMyOwnBookingsState] = useState(myOwnBookings)
   const [guestFutureBookingsState, setGuestFutureBookingsState] = useState(guestFutureBookings)
   // Lequel des séjours du titulaire (myOwnBookingsState) le widget "Prochain
@@ -157,21 +158,52 @@ export function PlanningPageClient({
       const exists = prev.some((b) => b.id === booking.id)
       return exists ? prev.map((b) => (b.id === booking.id ? next : b)) : [...prev, next]
     })
+
+    // Sans cette mise à jour, le widget revenait à "Réserver votre séjour /
+    // 0€" après "Valider" et le bouton de paiement n'apparaissait qu'au
+    // rechargement de la page.
+    const saved: BookingData = {
+      id: booking.id,
+      check_in: booking.check_in,
+      check_out: booking.check_out,
+      guest_name: booking.guest_name,
+      house_side: booking.house_side,
+      notes: booking.notes,
+      age_bracket: booking.age_bracket,
+      color_hue: booking.colorHue,
+      color_family: booking.colorFamily,
+    }
+    const upsert = (prev: BookingData[]) =>
+      prev.some((b) => b.id === saved.id) ? prev.map((b) => (b.id === saved.id ? saved : b)) : [...prev, saved]
+    if (isGuest) {
+      setGuestFutureBookingsState(upsert)
+    } else {
+      setMyOwnBookingsState(upsert)
+      setSelectedOwnBookingId(booking.id)
+    }
   }
 
   const handleBookingDeleted = (bookingId: string) => {
     setPlanningBookings((prev) => prev.filter((b) => b.id !== bookingId))
+    setMyOwnBookingsState((prev) => prev.filter((b) => b.id !== bookingId))
+    setGuestFutureBookingsState((prev) => prev.filter((b) => b.id !== bookingId))
   }
 
-  // Glisser fait directement sur une bande colorée du planning (voir
-  // PlanningView.tsx, persistDates) : répercute les nouvelles dates sur la
+  const handleDeletedFromCalendar = (bookingId: string) => {
+    handleBookingDeleted(bookingId)
+    setCalendarSyncSignal((n) => n + 1)
+  }
+
+  // Glisser ou modale sur une bande colorée du planning (voir
+  // PlanningView.tsx) : répercute les changements sur la
   // bannière correspondante du widget "Prochain séjour" (titulaire ou
   // accompagnant), et déclenche un rafraîchissement du solde CS -- demandé
   // par Nicolas le 02/10/2026 ("si je réduis la bande d'Otto ... son widget
   // doit automatiquement changer, sa contribution séjour aussi").
-  const handleDatesPersistedFromCalendar = (bookingId: string, checkIn: string, checkOut: string) => {
-    setMyOwnBookingsState((prev) => prev.map((b) => (b.id === bookingId ? { ...b, check_in: checkIn, check_out: checkOut } : b)))
-    setGuestFutureBookingsState((prev) => prev.map((b) => (b.id === bookingId ? { ...b, check_in: checkIn, check_out: checkOut } : b)))
+  const handlePersistedFromCalendar = (bookingId: string, changes: PersistedBookingChanges) => {
+    const apply = (prev: BookingData[]) => prev.map((b) => (b.id === bookingId ? { ...b, ...changes } : b))
+    setMyOwnBookingsState(apply)
+    setGuestFutureBookingsState(apply)
     setCalendarSyncSignal((n) => n + 1)
   }
 
@@ -208,7 +240,8 @@ export function PlanningPageClient({
       <PlanningView
         bookings={visiblePlanningBookings}
         onBookingsChange={handlePlanningBookingsChange}
-        onDatesPersisted={handleDatesPersistedFromCalendar}
+        onBookingPersisted={handlePersistedFromCalendar}
+        onBookingDeleted={handleDeletedFromCalendar}
         onSelectOwnBooking={handleSelectOwnBooking}
         events={planningEvents}
         currentUserId={currentUserId}
