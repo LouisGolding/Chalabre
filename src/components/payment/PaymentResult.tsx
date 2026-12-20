@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import { CheckCircle, XCircle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
+import { cn, primaryButtonClass } from '@/lib/utils'
 
-export const paymentActionClass =
-  'inline-flex min-h-10 w-full items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90'
+export const paymentActionClass = cn(primaryButtonClass(), 'w-full')
 
 export function PaymentResult({
   ok,

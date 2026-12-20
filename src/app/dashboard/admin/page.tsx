@@ -9,6 +9,7 @@ import { MembersTable, MemberRow } from '@/components/admin/MembersTable'
 import { StaysHistory, StayRow } from '@/components/admin/StaysHistory'
 import { IncidentsHistory, IncidentRow } from '@/components/admin/IncidentsHistory'
 import { TutorialViewsHistory, TutorialViewRow } from '@/components/admin/TutorialViewsHistory'
+import { failureReasonLabel } from '@/lib/failure-reason'
 import { PendingRegistrations, PendingRegistrationRow } from '@/components/admin/PendingRegistrations'
 
 // Forme d'un paiement CS imbriqué dans une ligne `bookings` (voir la
@@ -17,6 +18,7 @@ import { PendingRegistrations, PendingRegistrationRow } from '@/components/admin
 type NestedCsPayment = {
   amount: number
   status: string
+  failure_reason: string | null
   paid_at: string | null
   stripe_payment_intent_id: string | null
   // Ajouté le 15/12/2026 (demande d'Aurélie, cas d'Alexandre payant en
@@ -128,7 +130,7 @@ export default async function AdminPage() {
     // l'historique, voir StaysHistory.tsx).
     supabase
       .from('bookings')
-      .select('id, user_id, check_in, check_out, guest_name, profiles(first_name, last_name, family_group), cs_payments(amount, status, paid_at, stripe_payment_intent_id, payment_method)')
+      .select('id, user_id, check_in, check_out, guest_name, profiles(first_name, last_name, family_group), cs_payments(amount, status, failure_reason, paid_at, stripe_payment_intent_id, payment_method)')
       .order('check_in', { ascending: false }),
     // Nouveau widget "Historique des pannes" (26/10/2026, demande
     // d'Aurélie) -- voir IncidentsHistory.tsx. Table déjà en place
@@ -357,6 +359,7 @@ export default async function AdminPage() {
     const lastPaid = b.cs_payments
       .filter((p) => p.status === 'paid' && p.paid_at)
       .sort((a, c) => (a.paid_at! < c.paid_at! ? 1 : -1))[0]
+    const refused = b.cs_payments.find((p) => p.status === 'overdue')
     return {
       id: b.id,
       // Nom de l'occupant réel du séjour (guest_name, ex. "Eva" ou "Otto"),
@@ -368,6 +371,7 @@ export default async function AdminPage() {
       amount,
       status: aggregateStatus(b.cs_payments),
       paidAt: lastPaid?.paid_at ?? null,
+      failureReason: refused ? failureReasonLabel(refused.failure_reason) : null,
       stripeId: lastPaid?.stripe_payment_intent_id ?? null,
       paymentMethod: lastPaid?.payment_method ?? null,
       year: new Date(b.check_in).getFullYear(),

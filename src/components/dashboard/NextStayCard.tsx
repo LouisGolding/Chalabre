@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { differenceInYears, parseISO } from 'date-fns'
 import {
   actionPillClass,
+  primaryButtonClass,
   calculateCSRate,
   calculateTotalCS,
   MAX_DATE_INPUT,
@@ -17,7 +19,7 @@ import {
   viewTogglePillClass,
 } from '@/lib/utils'
 import { FamilyGroup, HouseSide, Profile, CSPayment } from '@/types'
-import { CSBalancePayButton } from '@/components/payment/CSBalancePayButton'
+import { PayDue } from '@/components/payment/PayDue'
 import { ChevronDown, Minus } from 'lucide-react'
 import type { CsBalanceResult, CsGuestBalance } from '@/lib/cs-balance'
 import { colorForPaletteIndex, coloredTextureStyle, fallbackIndexForName, shouldUseWhiteText } from '@/lib/colors'
@@ -178,137 +180,6 @@ function findFamilyOwnStay(csBalance: CsBalanceResult, memberId: string): { pend
   }
 }
 
-// Montant compact ("90" ou "90,50"), sans le formatage de formatCurrency
-// (espace + decimales systematiques) -- meme convention que ContributionSejourPill,
-// pour que "CS : -90€" tienne sur une seule ligne a cote du titre (demande
-// par Nicolas le 29/09/2026, pastille visible widget ferme comme ouvert).
-function compactAmount(amount: number): string {
-  return Number.isInteger(amount) ? `${amount}` : amount.toFixed(2).replace('.', ',')
-}
-function soldeLabel(pending: number) {
-  return pending > 0 ? `-${compactAmount(pending)}` : compactAmount(0)
-}
-
-// Pastilles de solde ("CS: X€" fermee, "Total contribution sejour: X€"
-// ouverte) : encadre transparent, typo dans la couleur du widget,
-// majuscules trackees. Jusqu'au 04/10/2026, le survol/clic reprenait le
-// mecanisme de ContributionSejourPill.tsx sur l'accueil (le cadre se remplit de
-// blanc, le texte se decoupe pour laisser deviner la photo de fond fixe
-// de l'accueil) -- mais sur Planning, le fond reel n'est jamais cette
-// photo (c'est le beige canson du widget), donc le survol affichait un
-// carre blanc plaque, incoherent avec le reste de la page. Deux
-// corrections successives de Nicolas le 04/10/2026 : d'abord cadre
-// entierement transparent (aucun changement visible, juge insuffisant),
-// puis aplat beige uni (`hover:bg-background`, le changement de couleur
-// etait la mais sans le grain), et enfin la texture canson elle-meme en
-// plus de la couleur -- d'ou la classe `pill-canson-hover` (definie dans
-// globals.css, meme texture que le fond de page) ci-dessous. L'ancien
-// decoupage photo du texte (propre a l'accueil, voir stayPillTextClass
-// plus bas) reste retire, toujours sans objet ici. Les deux pastilles de
-// solde restent toujours en gras, et gardent le rouge d'alerte sur le
-// montant quand il est negatif (montant du) -- demande par Nicolas le
-// 29/09/2026.
-//
-// Jusqu'au 04/10/2026 cette pastille etait aussi utilisee (via
-// stayPillOuterClass, derivee par un simple changement de tracking) pour
-// les boutons d'action "Supprimer ce sejour"/"Modifier"/"Valider"
-// juste en dessous -- separe depuis que ces boutons suivent le nouveau
-// style commun "pastille d'action" (actionPillClass, voir utils.ts),
-// harmonise ce jour-la avec 4 autres pastilles du site (Entretien,
-// Realisations). Les deux styles n'ont plus rien en commun.
-export const balancePillOuterClass =
-  'pill-canson-hover group inline-flex w-fit items-center gap-1.5 whitespace-nowrap border border-foreground/30 px-3 py-1.5 text-xs uppercase tracking-[0.08em] transition-colors disabled:pointer-events-none disabled:opacity-50 md:text-sm'
-
-// Demande par Nicolas le 04/10/2026 : plus de decoupage photo au survol
-// (voir stayPillOuterClass ci-dessus) -- le texte garde simplement sa
-// couleur, lisible directement sur le fond canson du widget.
-function stayPillTextClass(light: boolean, darkBg: boolean, extra?: string) {
-  if (darkBg) return cn('transition-colors', 'text-white', extra)
-  return cn('transition-colors', darkBg ? 'text-white' : light ? 'text-foreground/60' : 'text-foreground', extra)
-}
-
-// Montant d'une pastille de solde : rouge plein (pas de decoupage photo,
-// pour rester bien visible) quand une somme est due, sinon meme traitement
-// transparent que le reste de la pastille.
-function StayPillAmount({ pending, light, darkBg }: { pending: number; light: boolean; darkBg: boolean }) {
-  if (pending > 0) {
-    // Le rouge d'alerte reste tel quel : suffisamment fonce pour rester
-    // lisible aussi bien sur un fond clair que sur un fond de personne
-    // sombre (pas de bascule en blanc sur ce cas precis).
-    return <span className="font-extrabold text-red-600">{soldeLabel(pending)}€</span>
-  }
-  return (
-    <span className={stayPillTextClass(light, darkBg, 'font-extrabold')}>
-      {soldeLabel(pending)}€
-    </span>
-  )
-}
-
-function BalancePill({
-  pending,
-  ids,
-  light,
-  darkBg,
-}: {
-  pending: number
-  ids: string[]
-  light: boolean
-  darkBg: boolean
-}) {
-  const content = (
-    <>
-      <span className={stayPillTextClass(light, darkBg, 'font-semibold')}>
-        CS:
-      </span>{' '}
-      <StayPillAmount pending={pending} light={light} darkBg={darkBg} />
-    </>
-  )
-  const outerClass = cn(balancePillOuterClass, darkBg && 'border-white/40')
-  if (ids.length === 0) {
-    return <span className={outerClass}>{content}</span>
-  }
-  return (
-    <CSBalancePayButton ids={ids} className={outerClass}>
-      {content}
-    </CSBalancePayButton>
-  )
-}
-
-function TotalContributionSejourStayPill({
-  pending,
-  ids,
-  light,
-  darkBg,
-  label,
-}: {
-  pending: number
-  ids: string[]
-  light: boolean
-  darkBg: boolean
-  // "Total contribution séjour famille :" quand l'option famille est active sur
-  // ce widget (30/10/2026, demande d'Aurélie) -- voir pillLabel dans
-  // StayEntry, prop absente ou undefined ailleurs (texte par défaut).
-  label?: string
-}) {
-  const inner = (
-    <>
-      <span className={stayPillTextClass(light, darkBg, 'font-semibold')}>
-        {label ?? 'Total contribution séjour :'}
-      </span>{' '}
-      <StayPillAmount pending={pending} light={light} darkBg={darkBg} />
-    </>
-  )
-  const outerClass = cn(balancePillOuterClass, darkBg && 'border-white/40')
-  if (ids.length === 0) {
-    return <span className={outerClass}>{inner}</span>
-  }
-  return (
-    <CSBalancePayButton ids={ids} className={outerClass}>
-      {inner}
-    </CSBalancePayButton>
-  )
-}
-
 // Bannière dépliable : titre à gauche (bascule le contenu au clic),
 // pastille de solde à droite (clic séparé, lien de paiement). Fond
 // "canson" opaque (classe .card-canson, globals.css) pour la
@@ -405,6 +276,8 @@ export function NextStayCard({
   familyMembers = [],
   delegatedStays = [],
 }: NextStayCardProps) {
+  // Lien "Réserver un séjour" de l'accueil : le formulaire est déjà ouvert.
+  const openBookingForm = useSearchParams().get('reserver') === '1'
   const computedAge = differenceInYears(new Date(), parseISO(profile.date_of_birth))
 
   // Couleur du titulaire (voir src/lib/colors.ts) : son index de palette
@@ -626,7 +499,7 @@ export function NextStayCard({
   // grand commentaire de computeCsBalance dans cs-balance.ts, "jamais
   // remis à zéro d'un séjour à l'autre"). Ce cumul-là reste affiché,
   // mais seulement sur la pastille de la page d'accueil (voir
-  // dashboard/page.tsx, ContributionSejourPill) -- ici, on filtre csBalance.own.items
+  // dashboard/page.tsx) -- ici, on filtre csBalance.own.items
   // à ceux du SEUL séjour affiché par ce widget (primaryBooking.id, voir
   // CsBalanceItem.bookingId dans cs-balance.ts). Sans effet quand
   // familyOn (familyPendingOverride/idsOverride ci-dessus prennent le
@@ -657,7 +530,7 @@ export function NextStayCard({
         onDeleted={handlePrimaryDeleted}
         onHiddenChange={(id) => setEntryHidden('primary', id)}
         familyToggle={familyToggleAvailable ? { on: familyOn, onToggle: handleFamilyToggle, disabled: !primaryBooking } : undefined}
-        pillLabel={familyOn ? 'Total contribution séjour famille :' : 'Payer ici sa contribution séjour :'}
+        defaultOpen={openBookingForm}
         pendingOverride={familyPendingOverride}
         idsOverride={familyIdsOverride}
       />
@@ -785,7 +658,6 @@ export function NextStayCard({
         ids={[]}
         onSaved={handleAddSlotSaved}
         onHiddenChange={() => {}}
-        hideDeleteWhenEmpty
       />
     </div>
   )
@@ -802,13 +674,13 @@ function DelegatedStayBanner({ stay }: { stay: DelegatedStay }) {
   const darkBg = shouldUseWhiteText(ownerColor)
   const phase = stayPhase(booking.check_in, booking.check_out)
   const title = phase === 'ongoing' ? `Séjour ${ownerFullName} en cours` : `Séjour ${ownerFullName}`
-  const pill = <BalancePill pending={pending} ids={ids} light darkBg={darkBg} />
+  const pill = <PayDue amount={pending} ids={ids} onDark={darkBg} />
   const houseSideLabel =
     booking.house_side === 'canat' ? 'Canat' : booking.house_side === 'lalande' ? 'Lalande' : booking.house_side === 'petite_maison' ? 'Petite maison' : null
 
   return (
     <StayBanner title={title} pill={pill} isOpen={isOpen} onToggle={() => setIsOpen((o) => !o)} bgColor={ownerColor}>
-      <TotalContributionSejourStayPill pending={pending} ids={ids} light darkBg={darkBg} />
+      <PayDue amount={pending} ids={ids} onDark={darkBg} />
       <div
         className={cn(
           'flex flex-wrap items-center gap-x-4 gap-y-1 text-xs uppercase tracking-[0.08em] md:text-sm',
@@ -849,7 +721,6 @@ interface StayEntryProps {
   // Bannière "Ajouter un séjour" tout en bas : rien à supprimer tant que
   // rien n'a été saisi, on ne montre donc pas "Supprimer ce séjour" à
   // vide (elle referme juste le formulaire).
-  hideDeleteWhenEmpty?: boolean
   // "Option famille" (30/10/2026) -- voir FamilyMemberOption et le
   // commentaire dans NextStayCard ci-dessus pour le détail de chacun :
   // nom fixe (pas de champ éditable) pour une bannière famille,
@@ -861,7 +732,7 @@ interface StayEntryProps {
   knownAgeBracket?: AgeBracket
   lockedDates?: { checkIn: string; checkOut: string }
   familyToggle?: { on: boolean; onToggle: () => void; disabled: boolean }
-  pillLabel?: string
+  defaultOpen?: boolean
   pendingOverride?: number
   idsOverride?: string[]
   // Masque le champ "Note" (heure/gare d'arrivee) et les pastilles de
@@ -914,12 +785,11 @@ function StayEntry({
   onSaved,
   onDeleted,
   onHiddenChange,
-  hideDeleteWhenEmpty,
   fixedGuestName,
   knownAgeBracket,
   lockedDates,
   familyToggle,
-  pillLabel,
+  defaultOpen = false,
   pendingOverride,
   idsOverride,
   hideLogistics,
@@ -952,7 +822,7 @@ function StayEntry({
   // booking pas encore enregistre) pour que le formulaire "Enregistrer"
   // soit visible d'emblee ; un sejour deja sauvegarde (booking non nul)
   // ou une carte normale (pas de lockedDates) reste repliee comme avant.
-  const [isOpen, setIsOpen] = useState(!!lockedDates && !booking)
+  const [isOpen, setIsOpen] = useState((!!lockedDates || defaultOpen) && !booking)
   const [saving, setSaving] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -1017,10 +887,10 @@ function StayEntry({
   // "Valider" reste grisé tant qu'un champ manque : dire lequel, une fois les
   // deux dates saisies.
   const missingHint = (() => {
-    if (!checkIn || !checkOut) return null
-    if (nights === 0) return 'Vérifie les dates : le départ doit être après l’arrivée, pour un an au plus.'
-    if (showNameField && !guestName.trim()) return 'Indique le prénom et le nom pour pouvoir valider.'
-    if (!houseSide) return 'Choisis Canat, Lalande ou Petite maison pour pouvoir valider.'
+    if (!checkIn || !checkOut) return hasSavedBooking ? null : 'Choisissez vos dates d’arrivée et de départ.'
+    if (nights === 0) return 'Vérifiez les dates : le départ doit être après l’arrivée, pour un an au plus.'
+    if (showNameField && !guestName.trim()) return 'Indiquez le prénom et le nom.'
+    if (!houseSide) return 'Choisissez Canat, Lalande ou Petite maison.'
     return null
   })()
 
@@ -1105,7 +975,7 @@ function StayEntry({
       })
     } catch (err) {
       const timedOut = err instanceof Error && err.name === 'AbortError'
-      setError(timedOut ? 'La connexion est trop lente, réessaie.' : err instanceof Error ? err.message : 'Erreur')
+      setError(timedOut ? 'La connexion est trop lente, réessayez.' : err instanceof Error ? err.message : 'Erreur')
     } finally {
       clearTimeout(timeoutId)
       setSaving(false)
@@ -1131,7 +1001,7 @@ function StayEntry({
     }
   }
 
-  const showDelete = !(hideDeleteWhenEmpty && !hasSavedBooking && !checkIn && !checkOut && !guestName.trim())
+  const showDelete = hasSavedBooking || !!onRemoved
 
   // Meme signal que dans StayBanner : widget colore => texte en
   // transparence (demande par Nicolas le 29/09/2026), sauf pour "Ajouter
@@ -1148,7 +1018,7 @@ function StayEntry({
   // le reste de ce fichier, voir shouldUseWhiteText).
   const pillClass = (selected: boolean) =>
     cn(viewTogglePillClass(selected), darkBg && (selected ? 'text-white' : 'text-white/60'), darkBg && 'hover:text-white')
-  const pill = <BalancePill pending={pending} ids={ids} light={light} darkBg={darkBg} />
+  const pill = <PayDue amount={pending} ids={ids} onDark={darkBg} />
 
   // "Option famille" (30/10/2026, demande d'Aurelie) -- deplacee sur la
   // ligne du titre de la banniere (02/11/2026, demande de Nicolas :
@@ -1188,12 +1058,11 @@ function StayEntry({
 
   return (
     <StayBanner title={title} pill={pill} isOpen={isOpen} onToggle={handleToggle} bgColor={bgColor} familyToggle={familyTogglePill}>
-      <TotalContributionSejourStayPill
-        pending={pendingOverride ?? pending}
+      <PayDue
+        amount={pendingOverride ?? pending}
         ids={idsOverride ?? ids}
-        light={light}
-        darkBg={darkBg}
-        label={pillLabel}
+        onDark={darkBg}
+        label={familyToggle?.on ? 'Payer pour la famille' : undefined}
       />
 
       {/* Plus de libelle "Nom Prenom" au-dessus : seul l'encadre ou le nom
@@ -1396,11 +1265,11 @@ function StayEntry({
         )}
         <button
           type="button"
-          className={cn(actionPillClass, darkBg && 'border-white text-white')}
+          className={primaryButtonClass(darkBg)}
           disabled={!canSubmit || saving}
           onClick={handleValidate}
         >
-          {saving ? 'Enregistrement...' : hasSavedBooking && !dirty ? 'Modifier' : 'Valider'}
+          {saving ? 'Enregistrement...' : !hasSavedBooking ? 'Réserver' : dirty ? 'Enregistrer' : 'Fermer'}
         </button>
       </div>
     </StayBanner>

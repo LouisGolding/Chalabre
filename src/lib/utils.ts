@@ -43,6 +43,19 @@ export function viewTogglePillClass(selected: boolean): string {
 export const actionPillClass =
   'pill-canson-hover inline-flex w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-none border border-foreground px-3 py-0.5 text-[10px] font-medium uppercase tracking-[0.08em] text-foreground transition-colors disabled:pointer-events-none disabled:opacity-50'
 
+// Action principale d'un écran (réserver, payer, réessayer) : partout le même
+// bouton plein, clair sur la photo et les bannières foncées.
+export function primaryButtonClass(onDark = false) {
+  return cn(
+    'inline-flex min-h-10 w-fit items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-80 disabled:pointer-events-none disabled:opacity-50',
+    onDark ? 'bg-background text-foreground' : 'bg-foreground text-background'
+  )
+}
+
+export function formatEuros(amount: number): string {
+  return `${Number.isInteger(amount) ? amount : amount.toFixed(2).replace('.', ',')}\u00a0€`
+}
+
 // Season logic: Summer = April 1 - October 30, Winter = October 31 - March 31
 export function getSeason(dateISO: string): 'summer' | 'winter' {
   const monthDay = dateISO.slice(5, 10)
