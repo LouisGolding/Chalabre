@@ -404,9 +404,17 @@ export default async function DashboardPage() {
             )}
           </div>
         ) : (
-          lastStaySentence && (
-            <p className="mt-6 text-sm font-light text-background md:text-base">{lastStaySentence}</p>
-          )
+          <div className="mt-6">
+            <p className="text-lg font-normal text-background md:text-xl">
+              {lastStaySentence ?? 'Bienvenue à la Bâtisse.'}
+            </p>
+            <Link
+              href="/dashboard/planning"
+              className="mt-4 inline-flex min-h-11 items-center bg-background px-5 py-2 text-sm font-semibold uppercase tracking-[0.08em] text-foreground transition-opacity hover:opacity-80"
+            >
+              Réserver un séjour
+            </Link>
+          </div>
         )}
 
         {/* Pastille unique qui règle TOUT d'un coup (27/10/2026, demande
