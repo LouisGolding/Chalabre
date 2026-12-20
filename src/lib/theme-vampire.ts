@@ -33,6 +33,12 @@ export function isThemeVampireActif(now: Date = new Date()): boolean {
 // comptent comme presents).
 const NUIT_DES_IMMORTELS_DATE = '2026-12-31'
 
-export function coversNuitDesImmortels(checkIn: string, checkOut: string): boolean {
+function coversNuitDesImmortels(checkIn: string, checkOut: string): boolean {
   return checkIn <= NUIT_DES_IMMORTELS_DATE && checkOut >= NUIT_DES_IMMORTELS_DATE
+}
+
+// Sans séjour inscrit, la personne voit aussi l'annonce : elle peut encore venir.
+export function annonceNuitDesImmortels(stays: { check_in: string; check_out: string }[], todayISO: string): boolean {
+  if (!isThemeVampireActif() || todayISO > NUIT_DES_IMMORTELS_DATE) return false
+  return stays.length === 0 || stays.some((s) => coversNuitDesImmortels(s.check_in, s.check_out))
 }

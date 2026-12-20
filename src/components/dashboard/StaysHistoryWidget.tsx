@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { cn, formatFrenchDateInput } from '@/lib/utils'
 import { shouldUseWhiteText } from '@/lib/colors'
-import { StayBanner, balancePillOuterClass } from '@/components/dashboard/NextStayCard'
-import { CSBalancePayButton } from '@/components/payment/CSBalancePayButton'
+import { StayBanner } from '@/components/dashboard/NextStayCard'
+import { PayDue } from '@/components/payment/PayDue'
 
 // Widget "Votre historique" (demandé par Aurélie le 01/11/2026) : sous le
 // widget "Réserver un séjour" de l'onglet Planning, un widget repliable
@@ -29,28 +29,9 @@ export interface HistoryStay {
   ids: string[]
 }
 
-function compactAmount(amount: number): string {
-  return Number.isInteger(amount) ? `${amount}` : amount.toFixed(2).replace('.', ',')
-}
-
-// Pastille CS d'une ligne d'historique : montant restant (rouge,
-// cliquable -- ouvre le paiement, même mécanisme que partout ailleurs)
-// si impayé, sinon "CS PAYÉE" en lecture seule (pas de bouton, pas de
-// clic) -- demande explicite d'Aurélie pour ce widget précisément.
 function HistoryCsPill({ pending, ids, darkBg }: { pending: number; ids: string[]; darkBg: boolean }) {
-  const outerClass = cn(balancePillOuterClass, darkBg && 'border-white/40')
-  if (pending > 0 && ids.length > 0) {
-    return (
-      <CSBalancePayButton ids={ids} className={outerClass}>
-        <span className="font-extrabold text-red-600">-{compactAmount(pending)}€</span>
-      </CSBalancePayButton>
-    )
-  }
-  return (
-    <span className={outerClass}>
-      <span className={cn('font-semibold', darkBg ? 'text-white' : 'text-foreground/60')}>CS PAYÉE</span>
-    </span>
-  )
+  if (pending > 0) return <PayDue amount={pending} ids={ids} onDark={darkBg} />
+  return <span className={cn('text-sm font-semibold', darkBg ? 'text-white' : 'text-foreground/60')}>Payé</span>
 }
 
 export function StaysHistoryWidget({
@@ -65,8 +46,7 @@ export function StaysHistoryWidget({
   const [isOpen, setIsOpen] = useState(false)
   const darkBg = shouldUseWhiteText(personColor)
   // Pastille repliée : juste le nombre de séjours, pas de montant agrégé
-  // (le solde global existe déjà par ailleurs -- "CS: X€" sur le widget
-  // "Réserver un séjour") -- évite de dupliquer un total qui pourrait
+  // (le solde global existe déjà sur l'accueil) -- évite de dupliquer un total qui pourrait
   // sembler contredire l'autre si lu trop vite.
   const closedPill = (
     <span className={cn('text-xs uppercase tracking-[0.08em] md:text-sm', darkBg ? 'text-white/80' : 'text-foreground/60')}>

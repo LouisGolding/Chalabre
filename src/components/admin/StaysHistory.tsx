@@ -13,6 +13,7 @@ export interface StayRow {
   amount: number
   status: 'paid' | 'pending' | 'overdue' | 'none'
   paidAt: string | null
+  failureReason: string | null
   stripeId: string | null
   // Ajouté le 15/12/2026 (demande d'Aurélie, cas d'Alexandre payant en
   // espèces à Guy) : 'cash' quand le paiement a été enregistré
@@ -138,6 +139,9 @@ export function StaysHistory({ rows }: { rows: StayRow[] }) {
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_LABEL[p.status].color}`}>
                           {STATUS_LABEL[p.status].label}
                         </span>
+                        {p.failureReason && (
+                          <p className="mt-1 min-w-32 text-xs text-red-700">{p.failureReason}</p>
+                        )}
                       </td>
                       <td className="py-2 text-xs text-stone-400">{p.paidAt ? formatDate(p.paidAt) : '—'}</td>
                       <td className="py-2 text-xs text-stone-300 font-mono truncate max-w-[120px]">

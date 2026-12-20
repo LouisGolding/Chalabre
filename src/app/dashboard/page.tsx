@@ -9,14 +9,15 @@ import { fr } from 'date-fns/locale'
 // réimporter avec eux si on les remet. CotisationPill n'est plus utilisée
 // ici (retirée de l'accueil le 27/09/2026 à la demande de Nicolas, voir
 // plus bas) mais reste utilisée ailleurs — composant non supprimé.
-import { ContributionSejourPill } from '@/components/dashboard/ContributionSejourPill'
+import { PayDue } from '@/components/payment/PayDue'
+import { getFailedPayments } from '@/lib/failed-payments'
 import { TachesUrgentesPill } from '@/components/dashboard/TachesUrgentesPill'
 import { computeCsBalance } from '@/lib/cs-balance'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isPeriodCurrent } from '@/lib/task-periods'
-import { firstNameOnly, properCase, stayPhase } from '@/lib/utils'
+import { cn, firstNameOnly, primaryButtonClass, properCase, stayPhase } from '@/lib/utils'
 import { findClosestNameMatch } from '@/lib/fuzzy-name'
-import { isThemeVampireActif, coversNuitDesImmortels } from '@/lib/theme-vampire'
+import { isThemeVampireActif, annonceNuitDesImmortels } from '@/lib/theme-vampire'
 
 // "25 décembre 2026" -> "25 DÉCEMBRE 2026", comme sur le visuel Photoshop
 // de Nicolas (27/09/2026) pour les dates du prochain séjour.
@@ -229,7 +230,8 @@ export default async function DashboardPage() {
   const myNameCandidatesForSelfTag = [profile.first_name, `${profile.first_name} ${profile.last_name}`]
   const isMyOwnBooking = (b: { guest_name?: string | null }) =>
     !b.guest_name || findClosestNameMatch(b.guest_name, myNameCandidatesForSelfTag) !== -1
-  const nextBooking = (bookings ?? []).find((b) => isMyOwnBooking(b) && b.check_out >= todayISO) ?? null
+  const upcomingOwnStays = (bookings ?? []).filter((b) => isMyOwnBooking(b) && b.check_out >= todayISO)
+  const nextBooking = upcomingOwnStays[0] ?? null
 
   const pastBookings = bookings?.filter(b => new Date(b.check_out) < today) ?? []
   // Séjour du titulaire du compte (widgets principaux) vs séjours ajoutés
@@ -261,7 +263,10 @@ export default async function DashboardPage() {
   // une contribution séjour peut rester due (ex. un séjour passé jamais réglé)
   // même sans aucun séjour à venir au planning, et doit rester payable
   // depuis l'accueil dans ce cas-là aussi.
-  const csBalance = await computeCsBalance(supabase, user.id, profile.nuclear_family)
+  const [csBalance, failedPayments] = await Promise.all([
+    computeCsBalance(supabase, user.id, profile.nuclear_family),
+    getFailedPayments(supabase, user.id),
+  ])
   // Paiement délégué (02/11/2026, signalé par Nicolas : "ne compte pas
   // [la contribution séjour d'Alexandre] dans le décompte de la mienne [...]
   // Guy le payer séparément") -- un accompagnant qui délègue lui-même
@@ -387,21 +392,6 @@ export default async function DashboardPage() {
             <p className="mt-2 text-sm font-extrabold uppercase tracking-[0.12em] text-background md:text-base">
               {formatDateLong(nextBooking.check_in)} - {formatDateLong(nextBooking.check_out)}
             </p>
-
-            {/* Message "nuit des immortels" (demande de Nicolas, 06/12/2026) :
-                reveillon du 31/12 pendant le theme vampire temporaire -- voir
-                coversNuitDesImmortels dans theme-vampire.ts. Disparait avec le
-                reste du theme le 16/01/2027 (isThemeVampireActif), et ne
-                s'affiche que si CE sejour couvre bien le 31/12/2026. */}
-            {isThemeVampireActif() && coversNuitDesImmortels(nextBooking.check_in, nextBooking.check_out) && (
-              <div className="mt-4 max-w-md border border-background/60 px-4 py-3 text-sm font-light text-background md:text-base">
-                <p className="font-semibold uppercase tracking-[0.08em]">Préparez votre plus bel effet pour la nuit des immortels.</p>
-                <p className="mt-1">
-                  Merci d&apos;apporter chacun, une bouteille de hard + soft, ainsi que 40€ en espèces.
-                </p>
-                <p className="mt-1">Bon 31 à tous.</p>
-              </div>
-            )}
           </div>
         ) : (
           <div className="mt-6">
@@ -409,41 +399,36 @@ export default async function DashboardPage() {
               {lastStaySentence ?? 'Bienvenue à la Bâtisse.'}
             </p>
             <Link
-              href="/dashboard/planning"
-              className="mt-4 inline-flex min-h-11 items-center bg-background px-5 py-2 text-sm font-semibold uppercase tracking-[0.08em] text-foreground transition-opacity hover:opacity-80"
+              href="/dashboard/planning?reserver=1"
+              className={cn(primaryButtonClass(true), 'mt-4')}
             >
               Réserver un séjour
             </Link>
           </div>
         )}
 
-        {/* Pastille unique qui règle TOUT d'un coup (27/10/2026, demande
-            d'Aurélie : "la pastille 'payer vos cs' additionne toutes ces
-            contributions séjour pour les payer en une seule fois") --
-            additionne le solde propre du titulaire ET celui de tous ses
-            accompagnants (enfants saisis par lui, ou par l'autre parent
-            si même famille nucléaire, voir computeCsBalance) en un seul
-            montant et une seule session Stripe. Côté "gestion" comme sur
-            la page Stripe elle-même, chaque personne garde sa propre
-            ligne (voir /api/stripe/checkout/route.ts : un libellé par
-            accompagnant, un cs_payments.update distinct par personne) --
-            rien ne change de ce côté-là, seul le geste de paiement est
-            unifié ici.
-            Correctif du 02/11/2026 : affichée désormais indépendamment de
-            nextBooking (voir csBalance plus haut) -- un solde dû (ex. un
-            séjour passé jamais réglé) doit rester payable depuis
-            l'accueil même sans aucun séjour en cours ou à venir. Masquée
-            seulement quand il n'y a vraiment rien à payer (0€), pour ne
-            pas afficher en permanence une pastille de paiement inactive. */}
-        {csTotalPending > 0 && (
+        {/* Règle en une fois le solde du titulaire et de ses accompagnants,
+            même sans séjour à venir. Masqué quand le bandeau "paiement non
+            passé" propose déjà de régler la même somme. */}
+        {csTotalPending > (failedPayments.csIds.length > 0 ? failedPayments.amount : 0) && (
           <div className="mt-6">
-            <ContributionSejourPill
+            <PayDue
               amount={csTotalPending}
               ids={[
                 ...csBalance.own.items.map((item) => item.id),
                 ...nonDelegatedGuests.flatMap((g) => g.items.map((item) => item.id)),
               ]}
+              onDark
+              label="Payer mes séjours :"
             />
+          </div>
+        )}
+
+        {annonceNuitDesImmortels(upcomingOwnStays, todayISO) && (
+          <div className="mt-6 max-w-md border border-background/60 px-4 py-3 text-sm font-light text-background md:text-base">
+            <p className="font-semibold uppercase tracking-[0.08em]">Préparez votre plus bel effet pour la nuit des immortels.</p>
+            <p className="mt-1">Merci d&apos;apporter chacun, une bouteille de hard + soft, ainsi que 40€ en espèces.</p>
+            <p className="mt-1">Bon 31 à tous.</p>
           </div>
         )}
 

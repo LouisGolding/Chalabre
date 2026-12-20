@@ -149,7 +149,9 @@ export async function POST(request: Request) {
     const { payment_type, payment_id, payment_ids, user_id } = pi.metadata ?? {}
 
     if (payment_type && payment_id) {
-      const failureReason = pi.last_payment_error?.message ?? 'Échec du paiement'
+      const refusal = pi.last_payment_error
+      const failureReason =
+        [refusal?.decline_code ?? refusal?.code, refusal?.message].filter(Boolean).join(': ') || 'Échec du paiement'
 
       // Même regroupement que checkout.session.completed ci-dessus : un
       // paiement CS groupé qui échoue doit repasser TOUS ses cs_payments

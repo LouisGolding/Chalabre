@@ -302,7 +302,12 @@ export function TileNav({ role }: { role: UserRole }) {
                 )}
               />
             </span>
-            <span className="absolute left-full top-1/2 -translate-y-1/2 rounded-full bg-foreground px-3 py-1 text-xs uppercase tracking-wide text-background">
+            <span
+              className={cn(
+                'absolute left-full top-1/2 -translate-y-1/2 rounded-full px-3 py-1 text-xs uppercase tracking-wide',
+                hasPhotoBackground ? 'bg-background text-foreground' : 'bg-foreground text-background'
+              )}
+            >
               {isOpen ? 'Fermer' : 'Menu'}
             </span>
           </button>
