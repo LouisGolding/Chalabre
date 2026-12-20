@@ -84,13 +84,6 @@ const TILES: Tile[] = [
 // et supabase/migration_item_seen.sql.
 type TileBadge = { count: number; color: string } | null
 
-// Clé localStorage mémorisant que la croix occitane a déjà tourné une
-// fois pour cet utilisateur (16/12/2026, demande d'Aurélie : "une seule
-// fois, jamais revue") -- voir isPeeking plus bas. Suit le même motif
-// (lecture/écriture encadrées d'un try/catch, silencieux en navigation
-// privée) que les clés localStorage de ContactsBoard.tsx.
-const CROIX_SEEN_STORAGE_KEY = 'tilenav-croix-occitane-vue'
-
 export function TileNav({ role }: { role: UserRole }) {
   const pathname = usePathname()
   // Comptes "friend" n'ont jamais ces deux tuiles (hiddenForFriend) --
@@ -128,14 +121,10 @@ export function TileNav({ role }: { role: UserRole }) {
   const isAdmin = role === 'admin'
   const tiles = TILES.filter((tile) => (!isFriend || !tile.hiddenForFriend) && (!tile.adminOnly || isAdmin))
 
-  // Repliée par défaut partout, y compris l'accueil depuis le 16/12/2026
-  // (demande d'Aurélie, voir plus bas) -- avant cette date, l'accueil
-  // seul démarrait dépliée (hasPhotoBackground) pour se refermer
-  // automatiquement juste après (ancien HOME_PEEK_DELAY_MS, retiré). Le
-  // signal "il y a quelque chose ici" est désormais porté par isPeeking
-  // plus bas (la croix tourne) plutôt que par la grille elle-même.
-  const [isOpen, setIsOpen] = useState(false)
-  // Repliée par défaut à CHAQUE arrivée sur un onglet, pas seulement au tout
+  // Dépliée sur l'accueil : sans séjour inscrit, la page ne montre que
+  // "Bonjour" et une photo, et des invités la croyaient en chargement.
+  const [isOpen, setIsOpen] = useState(hasPhotoBackground)
+  // État par défaut remis à CHAQUE arrivée sur un onglet, pas seulement au tout
   // premier chargement (demandé par Nicolas le 02/10/2026) : TileNav vit
   // dans le layout partagé du tableau de bord (dashboard/layout.tsx) et
   // n'est donc jamais remontée par une navigation interne (Planning -> Guide
@@ -148,63 +137,11 @@ export function TileNav({ role }: { role: UserRole }) {
   // react-hooks/set-state-in-effect du projet.
   const [lastPathname, setLastPathname] = useState(pathname)
 
-  // "Il y a quelque chose ici" avant le tout premier clic sur la croix
-  // occitane (16/12/2026, demande d'Aurélie : "plutôt que de la voir se
-  // refermer quand on arrive sur la page, elle sera par défaut déjà
-  // fermée, en revanche, la petite roue croix occitane tournera, jusqu'à
-  // ce que l'utilisateur clique une première fois dessus") -- remplace
-  // l'ancienne ouverture "démonstrative" de la grille suivie d'une
-  // fermeture automatique (HOME_PEEK_DELAY_MS, retiré).
-  const [isPeeking, setIsPeeking] = useState(false)
-
   if (pathname !== lastPathname) {
     setLastPathname(pathname)
-    setIsOpen(false)
-    // Par défaut à chaque arrivée sur un onglet : pas de spin tant que
-    // l'effet suivant n'a pas eu l'occasion de lire le localStorage (ni
-    // de spin du tout sur les pages autres que l'accueil). Ajusté ici,
-    // en même temps que isOpen ci-dessus et pour la même raison (règle
-    // eslint react-hooks/set-state-in-effect du projet).
-    setIsPeeking(false)
+    setIsOpen(hasPhotoBackground)
   }
 
-  // Dès l'arrivée sur l'accueil (montage ou changement de pathname),
-  // relance le signal si la croix n'a encore jamais été vue -- mémorisé
-  // durablement dans le navigateur (localStorage, CROIX_SEEN_STORAGE_KEY
-  // ci-dessus), et non simplement en mémoire le temps de la session :
-  // réponse explicite d'Aurélie, "une seule fois, jamais revue", même
-  // après rechargement ou nouvelle visite. Ne couvre qu'un seul sens
-  // (false -> true) : repasser à false (en quittant l'accueil, ou une
-  // fois vue) est déjà fait ci-dessus pendant le rendu, jamais ici --
-  // un effet qui n'appelle setState que dans une branche conditionnelle
-  // (jamais dans tous les cas) reste conforme à la règle eslint
-  // react-hooks/set-state-in-effect du projet (même motif que la lecture
-  // du localStorage dans ContactsBoard.tsx). Couvre aussi bien une
-  // navigation interne qu'un retour sur l'onglet navigateur sans
-  // navigation (plus besoin d'un listener focus/visibilitychange dédié :
-  // contrairement à l'ancienne grille, la croix ne s'arrête plus toute
-  // seule après un délai, donc rien à relancer).
-  useEffect(() => {
-    if (!hasPhotoBackground) return
-    // setState différé (même motif que les deux anciens useEffect de ce
-    // fichier, qui passaient par setTimeout) : un appel synchrone à
-    // setIsPeeking ici, en plein corps de l'effet, déclenche la règle
-    // eslint react-hooks/set-state-in-effect du projet (setState doit
-    // être appelé depuis un callback, pas directement dans l'effet).
-    // Délai de 0ms : aucune temporisation voulue, seulement différer
-    // l'appel au tick suivant.
-    const id = setTimeout(() => {
-      try {
-        if (localStorage.getItem(CROIX_SEEN_STORAGE_KEY) !== '1') {
-          setIsPeeking(true)
-        }
-      } catch {
-        // Navigation privée / stockage bloqué : pas de signal, tant pis
-        // -- juste un confort visuel, pas une donnée critique.
-      }
-    }, 0)
-    return () => clearTimeout(id)
-  }, [pathname, hasPhotoBackground])
   // Poignée affichée sur toutes les pages, accueil compris depuis le
   // 23/10/2026 (showToggle valait auparavant !hasPhotoBackground, donc
   // false sur l'accueil -- plus de différence de système entre les
@@ -298,18 +235,7 @@ export function TileNav({ role }: { role: UserRole }) {
           // ce rendu natif par leur propre fond.
           <button
             type="button"
-            onClick={() => {
-              setIsOpen((v) => !v)
-              if (isPeeking) {
-                setIsPeeking(false)
-                try {
-                  localStorage.setItem(CROIX_SEEN_STORAGE_KEY, '1')
-                } catch {
-                  // Navigation privée / stockage bloqué : tant pis, ce
-                  // n'est qu'un signal visuel, pas une donnée critique.
-                }
-              }
-            }}
+            onClick={() => setIsOpen((v) => !v)}
             aria-expanded={isOpen}
             aria-label={isOpen ? 'Masquer les onglets' : 'Afficher les onglets'}
             className="relative flex h-10 w-14 appearance-none items-center justify-center border-0 bg-transparent p-0 text-foreground transition-opacity hover:opacity-70"
@@ -363,7 +289,7 @@ export function TileNav({ role }: { role: UserRole }) {
                   aria-hidden="true"
                   className={cn(
                     'icon-croix-occitane-fill absolute inset-0 text-background transition-transform duration-[1500ms] ease-in-out',
-                    isPeeking ? 'icon-croix-occitane-spin' : isOpen && '-rotate-180'
+                    isOpen && '-rotate-180'
                   )}
                 />
               )}
@@ -372,9 +298,12 @@ export function TileNav({ role }: { role: UserRole }) {
                 className={cn(
                   'icon-croix-occitane absolute inset-0 transition-transform duration-[1500ms] ease-in-out',
                   hasPhotoBackground ? 'text-white' : 'text-[#73343F]',
-                  isPeeking ? 'icon-croix-occitane-spin' : isOpen && '-rotate-180'
+                  isOpen && '-rotate-180'
                 )}
               />
+            </span>
+            <span className="absolute left-full top-1/2 -translate-y-1/2 rounded-full bg-foreground px-3 py-1 text-xs uppercase tracking-wide text-background">
+              {isOpen ? 'Fermer' : 'Menu'}
             </span>
           </button>
         )}
